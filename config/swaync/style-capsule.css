@@ -1,0 +1,349 @@
+/* =====================================================================
+ * SwayNC - Capsule (soft blocks + hard shadow)
+ * Style: flat solid blocks + hard offset shadow (neo-brutalist), almost no outlines,
+ * colors straight from pywal / your Waybar (@color7 text, @color7 hover block).
+ * Save as ~/.config/swaync/style-capsule.css  then:  swaync-client -rs
+ *
+ * SCALE: every size is in "em" relative to ONE number, the font-size of
+ * .control-center below ("BASE SIZE"). Change it to scale icons/buttons/sliders.
+ * ===================================================================== */
+
+@import url('__HOME__/.cache/wal/colors-waybar.css');
+
+@define-color cc-bg         @background;
+@define-color cc-fg         @color7;
+@define-color cc-card       mix(@background, @color7, 0.12);
+@define-color cc-card-hover mix(@background, @color7, 0.24);
+@define-color cc-shadow     mix(@background, @color7, 0.38);
+@define-color cc-muted      mix(@color7, @background, 0.35);
+@define-color cc-accent     @color7;
+@define-color cc-on-accent  @background;
+@define-color cc-danger     #f7768e;
+
+* {
+  all: unset;
+  font-family: "JetBrainsMono Nerd Font", "Symbols Nerd Font Mono", monospace;
+}
+
+/* ---- BASE SIZE: change this number to scale the whole panel ---- */
+.control-center,
+.floating-notifications {
+  font-size: 12px;
+}
+
+scrolledwindow, scrolledwindow viewport { background: transparent; }
+scrollbar, scrollbar trough, scrollbar slider { min-width: 0; min-height: 0; opacity: 0; }
+
+/* Panel: the ONLY outline (1px, same color as your Waybar border) + hard shadow */
+.control-center {
+  background: @cc-bg;
+  border: 1px solid @color8;
+  border-radius: 18px;
+  box-shadow: 3px 3px 0 0 @cc-shadow;
+  color: @cc-fg;
+  padding: .7em;
+  margin: 8px 10px 10px 8px;
+}
+
+/* =====================================================================
+ * BUTTON GRIDS (header / toggles / power): solid blocks, no outline
+ * ===================================================================== */
+.widget-buttons-grid {
+  background: transparent;
+  padding: 0;
+  margin-top: .3em;
+}
+
+.widget-buttons-grid > flowbox > flowboxchild {
+  padding: .18em .3em .4em .18em;   /* room for the hard shadow */
+}
+
+.widget-buttons-grid > flowbox > flowboxchild > button {
+  background: @cc-card;
+  color: @cc-fg;
+  border: none;
+  border-radius: 14px;
+  box-shadow: 2px 2px 0 0 @cc-shadow;
+  min-height: 2.5em;
+  min-width: 3em;
+  padding: .2em .4em;
+  transition: background 100ms ease, color 100ms ease, box-shadow 100ms ease;
+}
+
+.widget-buttons-grid > flowbox > flowboxchild > button label {
+  font-size: 1.5em;
+}
+
+.widget-buttons-grid > flowbox > flowboxchild > button:hover {
+  background: @cc-accent;
+  color: @cc-on-accent;
+}
+
+.widget-buttons-grid > flowbox > flowboxchild > button:active {
+  background: @cc-accent;
+  color: @cc-on-accent;
+  box-shadow: 0px 0px 0 0 @cc-shadow;     /* pressed: the block sinks into its shadow */
+}
+
+.widget-buttons-grid > flowbox > flowboxchild > button:checked,
+.widget-buttons-grid > flowbox > flowboxchild > button.active,
+.widget-buttons-grid > flowbox > flowboxchild > button.toggle:checked {
+  background: @cc-accent;
+  color: @cc-on-accent;
+}
+
+/* ---------- Header ("Hi :)" + close) ---------- */
+.widget-buttons-grid.header,
+.widget-buttons-grid#buttons-grid-header {
+  background: transparent;
+  padding: 0 0 .3em 0;
+  margin: 0 0 .4em 0;
+}
+.widget-buttons-grid.header > flowbox > flowboxchild > button,
+.widget-buttons-grid#buttons-grid-header > flowbox > flowboxchild > button {
+  min-height: 1.9em;
+  min-width: 1.9em;
+  padding: .05em .5em;
+}
+.widget-buttons-grid.header > flowbox > flowboxchild > button label,
+.widget-buttons-grid#buttons-grid-header > flowbox > flowboxchild > button label {
+  font-size: 1.05em;
+}
+.widget-buttons-grid.header > flowbox > flowboxchild:first-child > button,
+.widget-buttons-grid#buttons-grid-header > flowbox > flowboxchild:first-child > button {
+  background: transparent;
+  box-shadow: none;
+  color: @cc-fg;
+  font-weight: 800;
+}
+.widget-buttons-grid.header > flowbox > flowboxchild:first-child > button:hover,
+.widget-buttons-grid#buttons-grid-header > flowbox > flowboxchild:first-child > button:hover {
+  background: transparent;
+  color: @cc-fg;
+}
+.widget-buttons-grid.header > flowbox > flowboxchild:first-child > button label,
+.widget-buttons-grid#buttons-grid-header > flowbox > flowboxchild:first-child > button label {
+  font-size: 1.15em;
+}
+.widget-buttons-grid.header > flowbox > flowboxchild:last-child > button,
+.widget-buttons-grid#buttons-grid-header > flowbox > flowboxchild:last-child > button {
+  min-width: 2.6em;
+}
+.widget-buttons-grid.header > flowbox > flowboxchild:last-child > button label,
+.widget-buttons-grid#buttons-grid-header > flowbox > flowboxchild:last-child > button label {
+  font-size: 1.1em;
+}
+.widget-buttons-grid.header > flowbox > flowboxchild:last-child > button:hover,
+.widget-buttons-grid#buttons-grid-header > flowbox > flowboxchild:last-child > button:hover {
+  background: @cc-danger;
+  color: #ffffff;
+}
+
+/* ---------- Toggles ---------- */
+.widget-buttons-grid.toggles > flowbox > flowboxchild > button,
+.widget-buttons-grid#buttons-grid-toggles > flowbox > flowboxchild > button {
+  min-height: 2.7em;
+}
+.widget-buttons-grid.toggles > flowbox > flowboxchild > button label,
+.widget-buttons-grid#buttons-grid-toggles > flowbox > flowboxchild > button label {
+  font-size: 1.6em;
+}
+
+/* ---------- Power ---------- */
+.widget-buttons-grid.power > flowbox > flowboxchild > button,
+.widget-buttons-grid#buttons-grid-power > flowbox > flowboxchild > button {
+  min-height: 2.5em;
+}
+.widget-buttons-grid.power > flowbox > flowboxchild > button label,
+.widget-buttons-grid#buttons-grid-power > flowbox > flowboxchild > button label {
+  font-size: 1.45em;
+}
+.widget-buttons-grid.power > flowbox > flowboxchild > button:hover,
+.widget-buttons-grid#buttons-grid-power > flowbox > flowboxchild > button:hover {
+  background: @cc-danger;
+  color: #ffffff;
+}
+
+/* =====================================================================
+ * DO NOT DISTURB
+ * ===================================================================== */
+.widget-dnd {
+  background: @cc-card;
+  border-radius: 12px;
+  box-shadow: 2px 2px 0 0 @cc-shadow;
+  padding: .4em .75em;
+  margin: .25em .3em .45em .18em;
+}
+
+.widget-dnd > label {
+  color: @cc-fg;
+  font-weight: 800;
+}
+
+.widget-dnd > switch {
+  background: @cc-shadow;
+  border-radius: 1em;
+  min-width: 2.6em;
+  min-height: 1.4em;
+}
+
+.widget-dnd > switch:checked { background: @cc-accent; }
+
+.widget-dnd > switch slider {
+  background: @cc-fg;
+  border-radius: 50%;
+  min-width: 1em;
+  min-height: 1em;
+  margin: .2em;
+}
+
+.widget-dnd > switch:checked slider { background: @cc-on-accent; }
+
+/* =====================================================================
+ * "NOTIFICATIONS" TITLE + CLEAR ALL BUTTON (title widget)
+ * ===================================================================== */
+.widget-title {
+  background: transparent;
+  margin: .1em .3em .4em .18em;
+}
+
+.widget-title > label {
+  color: @cc-fg;
+  font-weight: 800;
+  font-size: 1.05em;
+}
+
+.widget-title > button {
+  background: @cc-card;
+  color: @cc-fg;
+  border-radius: 14px;
+  box-shadow: 2px 2px 0 0 @cc-shadow;
+  min-height: 1.8em;
+  padding: 0 .8em;
+  font-weight: 700;
+  transition: background 100ms ease, color 100ms ease, box-shadow 100ms ease;
+}
+
+.widget-title > button:hover { background: @cc-danger; color: #ffffff; }
+.widget-title > button:active { box-shadow: 0px 0px 0 0 @cc-shadow; }
+
+/* =====================================================================
+ * NOTIFICATIONS
+ * ===================================================================== */
+.control-center-list {
+  background: transparent;
+  padding: 0;
+  margin-bottom: .5em;
+}
+
+.control-center .control-center-list-placeholder {
+  color: @cc-muted;
+  opacity: .7;
+}
+
+.notification-row { padding: .1em .3em .45em .18em; }
+
+.notification {
+  background: @cc-card;
+  border-radius: 12px;
+  box-shadow: 2px 2px 0 0 @cc-shadow;
+  padding: .45em .75em;
+}
+
+.notification-content { color: @cc-fg; }
+.notification-default-action { padding: 0; margin: 0; }
+.notification .summary { font-weight: 800; color: @cc-fg; }
+.notification .body { color: @cc-muted; }
+.notification label.time { color: @cc-muted; font-size: .9em; font-weight: 700; }
+
+.notification .close-button {
+  background: @cc-card-hover;
+  color: @cc-fg;
+  border-radius: 50%;
+  min-width: 1.4em;
+  min-height: 1.4em;
+}
+.notification .close-button:hover { background: @cc-danger; color: #ffffff; }
+
+.notification-action > button {
+  background: @cc-card-hover;
+  color: @cc-fg;
+  border-radius: 14px;
+  min-height: 1.7em;
+  padding: 0 .8em;
+  font-weight: 700;
+}
+.notification-action > button:hover { background: @cc-accent; color: @cc-on-accent; }
+
+/* =====================================================================
+ * MEDIA PLAYER (MPRIS)
+ * ===================================================================== */
+.widget-mpris {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  margin: .15em .3em .45em .18em;
+}
+
+/* Small opaque card: it covers the big blurred album-art background that SwayNC draws
+ * behind the player, so only a compact box remains: cover + title + artist + controls. */
+.widget-mpris .widget-mpris-player,
+.widget-mpris-player {
+  background: @cc-card;
+  background-image: none;
+  border-radius: 12px;
+  box-shadow: 2px 2px 0 0 @cc-shadow;
+  padding: .45em .7em;
+  margin: 0;
+}
+
+.widget-mpris-album-art {
+  -gtk-icon-size: 48px;                /* cover size (newer SwayNC reads it from CSS) */
+  border-radius: 14px;
+  margin-right: .6em;
+}
+
+.widget-mpris-title    { font-weight: 800; color: @cc-fg; font-size: 1em; }
+.widget-mpris-subtitle { color: @cc-muted; font-size: .85em; }
+
+.widget-mpris-player button {
+  background: transparent;
+  color: @cc-fg;
+  border-radius: 50%;
+  min-width: 1.8em;
+  min-height: 1.8em;
+  padding: 0;
+}
+.widget-mpris-player button label { font-size: 1.15em; }
+.widget-mpris-player button:hover { background: @cc-accent; color: @cc-on-accent; }
+
+/* =====================================================================
+ * VOLUME & BRIGHTNESS SLIDERS
+ * ===================================================================== */
+.widget-volume, .widget-backlight {
+  background: @cc-card;
+  border-radius: 12px;
+  box-shadow: 2px 2px 0 0 @cc-shadow;
+  padding: .45em .75em;
+  margin: .15em .3em .4em .18em;
+}
+
+.widget-volume label, .widget-backlight label {
+  color: @cc-fg;
+  margin-right: .5em;
+  font-size: 1.25em;
+}
+
+scale trough {
+  background: @cc-shadow;
+  border-radius: .5em;
+  min-height: .5em;
+}
+scale highlight { background: @cc-accent; border-radius: .5em; }
+scale slider {
+  background: @cc-accent;
+  border-radius: 50%;
+  min-width: 1.05em;
+  min-height: 1.05em;
+  margin: -.275em 0;
+}

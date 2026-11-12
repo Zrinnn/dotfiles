@@ -1,0 +1,159 @@
+/* =====================================================================
+ * Rofi status popup - Capsule
+ * Save to ~/.config/rofi/styles/dynamic_island-capsule.rasi
+ * LEFT : clock/date on top, battery | RAM | CPU below
+ * RIGHT: music player (title, artist, progress, prev/play/next)
+ * The texts are filled in by status.sh. Resize: `width` (whole popup).
+ * ===================================================================== */
+
+@import "__HOME__/.cache/wal/colors-rofi-dark.rasi"
+
+configuration {
+    show-icons: false;
+    font: "JetBrainsMono Nerd Font 11";
+}
+
+* {
+    bg:   @background;
+    fg:   @foreground;
+    line: #ffffff59;
+    cell: #ffffff1a;
+    pick: #ffffff33;
+}
+
+window {
+    location:         north;
+    anchor:           north;
+    y-offset:         52px;   /* used when Waybar is running; status.sh lowers it when it is not */
+    width:            760px;
+    background-color: @bg;
+    border:           1px solid;
+    border-color:     @line;
+    border-radius:    28px;
+    padding:          6px;
+}
+
+mainbox {
+    orientation:      horizontal;
+    background-color: transparent;
+    spacing:          6px;
+    children:         [ leftbox, rightbox ];
+}
+
+/* ---------- LEFT ---------- */
+leftbox {
+    orientation:      vertical;
+    expand:           true;
+    background-color: transparent;
+    spacing:          5px;
+    children:         [ textbox-datetime, cellsbox ];
+}
+
+cellsbox {
+    orientation:      horizontal;
+    expand:           true;
+    background-color: transparent;
+    spacing:          5px;
+    children:         [ textbox-bat, textbox-ram, textbox-cpu ];
+}
+
+textbox-datetime {
+    expand:           true;
+    background-color: @cell;
+    text-color:       @fg;
+    border-radius:    18px;
+    padding:          8px;
+    horizontal-align: 0.5;
+    vertical-align:   0.5;
+    markup:           true;
+}
+
+textbox-bat, textbox-ram, textbox-cpu {
+    expand:           true;
+    background-color: @cell;
+    text-color:       @fg;
+    border-radius:    18px;
+    padding:          8px 6px;
+    horizontal-align: 0.5;
+    vertical-align:   0.5;
+    markup:           true;
+}
+
+/* ---------- RIGHT (player) ---------- */
+rightbox {
+    orientation:      horizontal;
+    expand:           false;
+    background-color: @cell;
+    border-radius:    18px;
+    padding:          8px 10px;
+    spacing:          10px;
+    children:         [ icon-cover, infobox ];
+}
+
+/* Cover art: the file is set by status.sh; hidden when there is no cover */
+icon-cover {
+    expand:           false;
+    size:             104px;
+    border-radius:    14px;
+    vertical-align:   0.5;
+    horizontal-align: 0.0;
+}
+
+infobox {
+    orientation:      vertical;
+    expand:           false;
+    background-color: transparent;
+    spacing:          3px;
+    children:         [ textbox-title, textbox-artist, textbox-progress, listview ];
+}
+
+textbox-title, textbox-artist, textbox-progress {
+    expand:           false;
+    background-color: transparent;
+    text-color:       @fg;
+    horizontal-align: 0.0;
+    vertical-align:   0.5;
+    markup:           true;
+}
+
+listview {
+    background-color: transparent;
+    columns:          3;
+    lines:            1;
+    fixed-columns:    true;
+    fixed-height:     true;
+    layout:           vertical;
+    scrollbar:        false;
+    spacing:          4px;
+    margin:           4px 0px 0px 0px;
+}
+
+element {
+    background-color: transparent;
+    text-color:       @fg;
+    border-radius:    14px;
+    padding:          6px;
+}
+
+element normal.normal {
+    background-color: transparent;
+    text-color:       @fg;
+}
+
+element alternate.normal {
+    background-color: transparent;
+    text-color:       @fg;
+}
+
+element selected.normal {
+    background-color: @pick;
+    text-color:       @fg;
+}
+
+element-text {
+    background-color: transparent;
+    text-color:       inherit;
+    font:             "JetBrainsMono Nerd Font 14";
+    horizontal-align: 0.5;
+    vertical-align:   0.5;
+}

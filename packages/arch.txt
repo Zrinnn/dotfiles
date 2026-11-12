@@ -1,0 +1,46 @@
+# Packages needed by this setup (Arch Linux and derivatives).
+# One per line: `name   # what it is for`. A leading `?` marks an OPTIONAL package.
+# install.sh checks which ones are missing and installs only those; it looks in the official
+# repositories first and falls back to the AUR (through yay/paru) for the rest.
+
+# --- desktop ---
+hyprland                       # compositor (the Lua config needs a recent version, 0.55+)
+hyprlock                       # lock screen
+xdg-desktop-portal-hyprland    # screen sharing and portals
+waybar                         # top bar
+swaync                         # notification center (SwayNotificationCenter)
+rofi                           # launcher, menus (rofi 2.x has Wayland support)
+kitty                          # terminal
+dolphin                        # file manager (SUPER + E)
+awww                           # wallpaper daemon (formerly swww), also plays GIFs
+
+# --- theming ---
+python-pywal                   # colors from the wallpaper
+imagemagick                    # thumbnails, wallpaper previews, lock-screen image
+ttf-jetbrains-mono-nerd        # main font (+ icons)
+adwaita-fonts                  # Waybar font (Adwaita Sans)
+
+# --- helpers used by the scripts ---
+playerctl                      # media controls, music widget
+libnotify                      # notify-send
+brightnessctl                  # brightness keys and slider
+wireplumber                    # wpctl (volume)
+pipewire                       # audio server
+pipewire-pulse                 # PulseAudio compatibility (pactl)
+libpulse                       # pactl command
+networkmanager                 # Wi-Fi menu (nmcli)
+bluez                          # Bluetooth
+bluez-utils                    # bluetoothctl (Bluetooth menu)
+hyprshot                       # screenshots (SUPER + SHIFT + S)
+grim                           # screenshot backend
+slurp                          # region selection
+jq                             # used by hyprshot
+wl-clipboard                   # clipboard (wl-copy)
+curl                           # downloads cover art for the music widget
+python                         # prayer-times widget
+qt5-wayland                    # Qt apps on Wayland
+qt6-wayland                    # Qt apps on Wayland
+git                            # to clone/update this repo
+
+# --- optional ---
+?python-pywalfox               # also theme Firefox/Zen with the wallpaper colors (needs the Pywalfox browser add-on)

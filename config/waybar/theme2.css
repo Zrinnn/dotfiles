@@ -1,0 +1,110 @@
+/* Hubungkan langsung ke hasil generate warna Pywal */
+@import "__HOME__/.cache/wal/colors-waybar.css";
+
+* {
+    border: none;
+    border-radius: 0px; /* Seragamkan sudut lancip */
+    font-family: "Adwaita Sans", "JetBrainsMono Nerd Font Propo", sans-serif;
+    font-weight: bold;
+    transition: all 0.25s cubic-bezier(0.4, 0.0, 0.2, 1);
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+}
+
+window#waybar {
+    background: transparent;
+}
+
+tooltip {
+    background: @background;
+    border: 1px solid @color8;
+    border-radius: 0px;
+}
+
+tooltip label {
+    color: @foreground;
+    padding: 6px;
+}
+
+#workspaces {
+    background-color: @background;
+    padding: 5px 3px;
+    margin: 0 0 0 12px;
+    border-radius: 0px; /* Kotak tegas */
+    border: 1px solid @color8;
+    color: @foreground;
+}
+
+#workspaces button {
+    padding: 0px 6px;
+    margin: 0px 3px;
+    border-radius: 0px; /* Indicator workspace kotak */
+    color: transparent;
+    background-color: @color8;
+}
+
+#workspaces button.active {
+    background-color: @color7;
+    color: @color7;
+    min-width: 35px;
+    font-size: 13px;
+}
+
+/* Grup utama modul kanan - Kotak Tegas */
+#battery,
+#pulseaudio,
+#network,
+#clock,
+#tray,
+#custom-swaync {
+    background-color: @background;
+    color: @color7;
+    padding: 0 15px;
+    margin-right: 12px;
+    border-radius: 0px; /* Kotak tegas */
+    border: 1px solid @color8;
+}
+
+/* Battery states (fixed, bright colors so they stay readable on any wallpaper palette):
+ * charging / plugged = green, low = yellow, critical = red (only when not charging) */
+#battery.charging,
+#battery.plugged {
+    color: #a6e3a1;
+}
+
+#battery.warning:not(.charging) {
+    color: #f9e2af;
+}
+
+#battery.critical:not(.charging) {
+    color: #f7768e;
+}
+
+/* Kustomisasi Khusus Modul Sholat - Kotak Tegas */
+#custom-prayer {
+    background-color: @background;
+    color: @color7;
+    border-radius: 0px; /* Kotak tegas */
+    border: 1px solid @color8;
+    padding: 3px 15px; 
+    margin-left: 12px;
+    margin-right: 12px;
+    min-height: 24px; 
+}
+
+#clock {
+    color: @color7;
+}
+
+#pulseaudio:hover,
+#network:hover,
+#battery:hover,
+#custom-prayer:hover {
+    background-color: @color7;
+    color: @background;
+}
+
+#tray {
+    color: @foreground;
+}

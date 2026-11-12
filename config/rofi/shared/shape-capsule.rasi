@@ -1,0 +1,25 @@
+/* Bentuk global rofi: capsule  -- jangan diedit manual, dipilih otomatis oleh waybar.sh
+ * Hanya mengatur sudut (border-radius). element-icon sengaja TIDAK diatur di sini (di rofi 2.0 itu membuat thumbnail wall picker hilang); warna & layout tetap dari rasi masing-masing. */
+
+window {
+    border-radius: 28px;
+}
+
+inputbar, message {
+    border-radius: 20px;
+}
+
+button, button selected {
+    border-radius: 20px;
+}
+
+element,
+element normal.normal, element alternate.normal, element selected.normal,
+element normal.active, element alternate.active, element selected.active,
+element normal.urgent, element alternate.urgent, element selected.urgent {
+    border-radius: 20px;
+}
+
+scrollbar {
+    border-radius: 20px;
+}

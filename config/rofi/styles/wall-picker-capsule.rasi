@@ -1,0 +1,91 @@
+/* =====================================================================
+ * Rofi wallpaper picker - Capsule
+ * Save to ~/.config/rofi/styles/wall-picker-capsule.rasi
+ * Compact grid, no search bar. wall-changer.sh picks cube/capsule automatically.
+ * Resize: change the icon `size` (thumbnail) and `lines` (rows shown at once).
+ * Keep `window width` = columns * (icon size + 17) + 4 * 10 + 26  (5 columns, 170px -> 1000px)
+ * ===================================================================== */
+
+@import "__HOME__/.cache/wal/colors-rofi-dark.rasi"
+
+configuration {
+    show-icons: true;
+    font: "JetBrainsMono Nerd Font 10";
+}
+
+* {
+    bg:   @background;
+    fg:   @foreground;
+    line: #ffffff59;
+    cell: #ffffff14;
+    pick: #ffffff38;
+}
+
+window {
+    location:         center;
+    anchor:           center;
+    width:            1000px;
+    background-color: @bg;
+    border:           1px solid;
+    border-color:     @line;
+    border-radius:    22px;
+    padding:          12px;
+}
+
+mainbox {
+    background-color: transparent;
+    spacing:          0px;
+    padding:          0px;
+    children:         [ listview ];
+}
+
+listview {
+    background-color: transparent;
+    columns:          5;
+    lines:            1;
+    fixed-columns:    true;
+    fixed-height:     false;
+    layout:           vertical;
+    scrollbar:        false;
+    cycle:            false;
+    spacing:          10px;
+    margin:           0px;
+    padding:          0px;
+}
+
+element {
+    orientation:      vertical;
+    background-color: @cell;
+    text-color:       @fg;
+    border-radius:    16px;
+    padding:          8px;
+    spacing:          6px;
+}
+
+element normal.normal {
+    background-color: @cell;
+    text-color:       @fg;
+}
+
+element alternate.normal {
+    background-color: @cell;
+    text-color:       @fg;
+}
+
+element selected.normal {
+    background-color: @pick;
+    text-color:       @fg;
+}
+
+element-icon {
+    background-color: transparent;
+    size:             170px;
+    horizontal-align: 0.5;
+}
+
+element-text {
+    background-color: transparent;
+    text-color:       inherit;
+    horizontal-align: 0.5;
+    vertical-align:   0.5;
+}

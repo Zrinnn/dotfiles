@@ -1,0 +1,95 @@
+/* =====================================================================
+ * Rofi - Pemilih Tema (dipakai waybar.sh)
+ * Simpan ke ~/.config/rofi/styles/theme-switcher.rasi
+ * Warna dari pywal; sudut (cube/capsule) otomatis dari shape.rasi
+ * di baris @import paling bawah, jadi ikut tema yang sedang aktif.
+ * ===================================================================== */
+
+@import "__HOME__/.cache/wal/colors-rofi-dark.rasi"
+
+configuration {
+    show-icons: false;
+    font: "JetBrainsMono Nerd Font 12";
+}
+
+* {
+    bg:        @background;
+    fg:        @foreground;
+    sel-bg:    @active-background;
+    line:      #ffffff73;
+    line-soft: #ffffff40;
+}
+
+window {
+    location:         center;
+    anchor:           center;
+    width:            360px;
+    background-color: @bg;
+    border:           1px solid;
+    border-color:     @line;
+    border-radius:    4px;
+    padding:          10px;
+}
+
+mainbox {
+    background-color: transparent;
+    spacing:          8px;
+    children:         [ inputbar, listview ];
+}
+
+inputbar {
+    background-color: transparent;
+    text-color:       @fg;
+    border:           1px solid;
+    border-color:     @line-soft;
+    border-radius:    2px;
+    padding:          8px 14px;
+    spacing:          8px;
+    children:         [ prompt, entry ];
+}
+
+prompt {
+    background-color: transparent;
+    text-color:       @fg;
+    font:             "JetBrainsMono Nerd Font Bold 12";
+}
+
+entry {
+    background-color:  transparent;
+    text-color:        @fg;
+    placeholder:       "filter...";
+    placeholder-color: #ffffff60;
+}
+
+listview {
+    background-color: transparent;
+    lines:            3;
+    columns:          1;
+    fixed-height:     false;
+    scrollbar:        false;
+    spacing:          4px;
+}
+
+element {
+    background-color: transparent;
+    text-color:       @fg;
+    border:           1px solid;
+    border-color:     transparent;
+    border-radius:    2px;
+    padding:          10px 16px;
+}
+
+element selected.normal {
+    background-color: @sel-bg;
+    text-color:       @bg;
+    border-color:     @line;
+}
+
+element-text {
+    background-color: transparent;
+    text-color:       inherit;
+    vertical-align:   0.5;
+}
+
+/* Bentuk cube/capsule - harus paling bawah */
+@import "__HOME__/.config/rofi/shared/shape.rasi"
