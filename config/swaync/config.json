@@ -53,8 +53,9 @@
       "clear-all-button": true
     },
     "mpris": {
-      "image-size": 48,
-      "image-radius": 6
+      "image-size": 56,
+      "image-radius": 6,
+      "show-album-art": "when-available"
     },
     "volume": {
       "label": "󰕾"

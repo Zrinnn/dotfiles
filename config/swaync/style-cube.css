@@ -1,7 +1,7 @@
 /* =====================================================================
  * SwayNC - Cube (flat blocks + hard shadow)
  * Style: flat solid blocks + hard offset shadow (neo-brutalist), almost no outlines,
- * colors straight from pywal / your Waybar (@color7 text, @color7 hover block).
+ * colors from the dominant colors of the wallpaper (dark or light mode, see scripts/colorgen.py); hover/active blocks use @primary.
  * Save as ~/.config/swaync/style-cube.css  then:  swaync-client -rs
  *
  * SCALE: every size is in "em" relative to ONE number, the font-size of
@@ -10,15 +10,19 @@
 
 @import url('__HOME__/.cache/wal/colors-waybar.css');
 
-@define-color cc-bg         @background;
-@define-color cc-fg         @color7;
-@define-color cc-card       mix(@background, @color7, 0.12);
-@define-color cc-card-hover mix(@background, @color7, 0.24);
-@define-color cc-shadow     mix(@background, @color7, 0.38);
-@define-color cc-muted      mix(@color7, @background, 0.35);
-@define-color cc-accent     @color7;
-@define-color cc-on-accent  @background;
-@define-color cc-danger     #f7768e;
+/* ui-panel / ui-card / ui-card-hover come from colorgen.py: solid colors, or translucent glass tinted by the
+ * wallpaper when blur is on (SUPER + SHIFT + B). Hyprland blurs the layers "swaync-control-center" and
+ * "swaync-notification-window" (see ~/.config/hypr/blur.lua). */
+@define-color cc-bg         @ui-panel;
+@define-color cc-fg         @on-surface;
+@define-color cc-card       @ui-card;
+@define-color cc-card-hover @ui-card-hover;
+@define-color cc-shadow     mix(@surface, @on-surface, 0.38);
+@define-color cc-muted      @on-surface-variant;
+@define-color cc-accent     @primary;
+@define-color cc-on-accent  @on-primary;
+@define-color cc-danger     @error;
+@define-color cc-on-danger  @on-error;
 
 * {
   all: unset;
@@ -37,7 +41,7 @@ scrollbar, scrollbar trough, scrollbar slider { min-width: 0; min-height: 0; opa
 /* Panel: the ONLY outline (1px, same color as your Waybar border) + hard shadow */
 .control-center {
   background: @cc-bg;
-  border: 1px solid @color8;
+  border: 1px solid @outline;
   border-radius: 0px;
   box-shadow: 3px 3px 0 0 @cc-shadow;
   color: @cc-fg;
@@ -136,7 +140,7 @@ scrollbar, scrollbar trough, scrollbar slider { min-width: 0; min-height: 0; opa
 .widget-buttons-grid.header > flowbox > flowboxchild:last-child > button:hover,
 .widget-buttons-grid#buttons-grid-header > flowbox > flowboxchild:last-child > button:hover {
   background: @cc-danger;
-  color: #ffffff;
+  color: @cc-on-danger;
 }
 
 /* ---------- Toggles ---------- */
@@ -161,7 +165,7 @@ scrollbar, scrollbar trough, scrollbar slider { min-width: 0; min-height: 0; opa
 .widget-buttons-grid.power > flowbox > flowboxchild > button:hover,
 .widget-buttons-grid#buttons-grid-power > flowbox > flowboxchild > button:hover {
   background: @cc-danger;
-  color: #ffffff;
+  color: @cc-on-danger;
 }
 
 /* =====================================================================
@@ -224,7 +228,7 @@ scrollbar, scrollbar trough, scrollbar slider { min-width: 0; min-height: 0; opa
   transition: background 100ms ease, color 100ms ease, box-shadow 100ms ease;
 }
 
-.widget-title > button:hover { background: @cc-danger; color: #ffffff; }
+.widget-title > button:hover { background: @cc-danger; color: @cc-on-danger; }
 .widget-title > button:active { box-shadow: 0px 0px 0 0 @cc-shadow; }
 
 /* =====================================================================
@@ -263,7 +267,7 @@ scrollbar, scrollbar trough, scrollbar slider { min-width: 0; min-height: 0; opa
   min-width: 1.4em;
   min-height: 1.4em;
 }
-.notification .close-button:hover { background: @cc-danger; color: #ffffff; }
+.notification .close-button:hover { background: @cc-danger; color: @cc-on-danger; }
 
 .notification-action > button {
   background: @cc-card-hover;
@@ -276,7 +280,13 @@ scrollbar, scrollbar trough, scrollbar slider { min-width: 0; min-height: 0; opa
 .notification-action > button:hover { background: @cc-accent; color: @cc-on-accent; }
 
 /* =====================================================================
- * MEDIA PLAYER (MPRIS)
+ * MEDIA PLAYER (MPRIS) - compact, same look as the Rofi status popup:
+ *   [cover]  Title (bold)            small cover on the left, title + artist,
+ *            Artist (muted)          prev / PLAY / next buttons, Play as an accent pill.
+ * SwayNC (GTK4 versions) draws a second layer, ".mpris-background": the album cover scaled to the WHOLE
+ * player and blurred. That is the big black banner; background-image on the player cannot remove it, so
+ * the layer itself is hidden. If your SwayNC is older and has no such layer, the rule simply does nothing.
+ * To inspect the real widget tree on your machine:  GTK_DEBUG=interactive swaync
  * ===================================================================== */
 .widget-mpris {
   background: transparent;
@@ -285,37 +295,72 @@ scrollbar, scrollbar trough, scrollbar slider { min-width: 0; min-height: 0; opa
   margin: .15em .3em .45em .18em;
 }
 
-/* Small opaque card: it covers the big blurred album-art background that SwayNC draws
- * behind the player, so only a compact box remains: cover + title + artist + controls. */
+.widget-mpris .mpris-background,
+.widget-mpris-player .mpris-background,
+.mpris-background {
+  opacity: 0;
+  background-image: none;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* the card: one small solid / glass block, like the other widgets */
 .widget-mpris .widget-mpris-player,
 .widget-mpris-player {
   background: @cc-card;
   background-image: none;
   border-radius: 0px;
   box-shadow: 2px 2px 0 0 @cc-shadow;
-  padding: .45em .7em;
+  padding: .4em .6em;
   margin: 0;
 }
 
-.widget-mpris-album-art {
-  -gtk-icon-size: 48px;                /* cover size (newer SwayNC reads it from CSS) */
-  border-radius: 0px;
-  margin-right: .6em;
+/* the dark overlay SwayNC puts over the cover: make it transparent, the card above already has the color */
+.widget-mpris-player .mpris-overlay,
+.mpris-overlay {
+  background: transparent;
+  background-color: transparent;
+  padding: 0;
+  margin: 0;
 }
 
-.widget-mpris-title    { font-weight: 800; color: @cc-fg; font-size: 1em; }
-.widget-mpris-subtitle { color: @cc-muted; font-size: .85em; }
+/* small cover, left (size is set with -gtk-icon-size; also see "mpris" in config.json) */
+.widget-mpris-album-art {
+  -gtk-icon-size: 56px;
+  border-radius: 0px;
+  box-shadow: none;
+  margin: 0 .6em 0 0;
+}
 
+.widget-mpris-title    { font-weight: 800; color: @cc-fg; font-size: .95em; }
+.widget-mpris-subtitle { color: @cc-muted; font-size: .8em; }
+
+/* buttons: round, quiet; accent on hover */
 .widget-mpris-player button {
   background: transparent;
   color: @cc-fg;
   border-radius: 0px;
-  min-width: 1.8em;
-  min-height: 1.8em;
+  min-width: 1.7em;
+  min-height: 1.7em;
   padding: 0;
+  margin: 0 .1em;
 }
-.widget-mpris-player button label { font-size: 1.15em; }
+.widget-mpris-player button label,
+.widget-mpris-player button image { font-size: 1em; -gtk-icon-size: 1em; }
 .widget-mpris-player button:hover { background: @cc-accent; color: @cc-on-accent; }
+.widget-mpris-player button:disabled { opacity: .45; }
+
+/* PLAY / PAUSE = the 2nd button (previous, PLAY, next): accent pill, like the selected button in the Rofi popup.
+ * If the highlight lands on a different button on your SwayNC version, change the number or delete this block. */
+.widget-mpris-player button:nth-child(2) {
+  background: @cc-accent;
+  color: @cc-on-accent;
+  min-width: 2.4em;
+}
+.widget-mpris-player button:nth-child(2):hover {
+  background: @cc-card-hover;
+  color: @cc-fg;
+}
 
 /* =====================================================================
  * VOLUME & BRIGHTNESS SLIDERS

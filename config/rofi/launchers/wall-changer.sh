@@ -81,36 +81,19 @@ SELECTED_INDEX=$(echo -en "$ROFI_INPUT" | rofi -dmenu \
 WALLPAPER_PATH="${IMG_FILES[$SELECTED_INDEX]}"
 SELECTED_NAME=$(basename "$WALLPAPER_PATH")
 
-# Reload warna ke Waybar & SwayNC (cuma kalau lagi jalan, tidak dinyalakan paksa)
-reload_bars() {
-    # Waybar: SIGUSR2 = reload CSS + warna tanpa restart
-    pgrep -x waybar > /dev/null && pkill -SIGUSR2 waybar
-    # SwayNC: reload CSS supaya @import colors-waybar.css (pywal) terbaca ulang
-    pgrep -x swaync > /dev/null && swaync-client --reload-css
-    # kitty: SIGUSR1 = reload kitty.conf (which includes the new wal colors) in every running instance
-    pgrep -x kitty > /dev/null && pkill -USR1 -x kitty
-}
-
 # Executing wallpaper change using the new command: awww img
 if AWWW_ERR=$(awww img "$WALLPAPER_PATH" -t random 2>&1); then
-    # pywal needs a still image: for GIFs, extract the first frame and use that for the colors
-    COLOR_SOURCE="$WALLPAPER_PATH"
-    case "${WALLPAPER_PATH,,}" in
-        *.gif)
-            COLOR_SOURCE="$CACHE_DIR/current-frame.png"
-            "${IM[@]}" "${WALLPAPER_PATH}[0]" "$COLOR_SOURCE"
-            ;;
-    esac
-    # Remember the wallpaper (restore-wallpaper.sh re-applies it after login)
+    # Remember the wallpaper: restore-wallpaper.sh re-applies it at login and the color menu (SUPER + SHIFT + C) uses it
     printf '%s\n' "$WALLPAPER_PATH" > "$CURRENT_FILE"
     # Lock screen background: a still image sized for the screen (first frame for GIFs), made in the background
     if [ "${#IM[@]}" -gt 0 ]; then
         ( "${IM[@]}" "${WALLPAPER_PATH}[0]" -auto-orient -resize "1920x1080^" "$HYPRLOCK_CACHE" 2>>"$LOG" ) &
     fi
-    # -n = do NOT let pywal set the wallpaper itself (it would replace the animated GIF with a still frame)
-    wal -i "$COLOR_SOURCE" -n -q
-    reload_bars
-    pywalfox update
+    # New colors from the DOMINANT colors of this wallpaper, in the dark/light mode and blur setting you chose last
+    # (colorgen.py also reads GIFs: it uses their first frame). Falls back to pywal if that fails.
+    # colors-apply.sh also reloads Waybar, SwayNC, kitty and pywalfox, so nothing else is needed here.
+    # (this replaces reload_bars() and a pywalfox line whose "&&" had been typed as "\&\&", which never ran)
+    "$HOME/scripts/colors-apply.sh" --image "$WALLPAPER_PATH" --quiet
     notify-send "Wallpaper Changed" "${SELECTED_NAME} applied successfully."
 else
     notify-send "Wallpaper Changed" "Failed to Change: $AWWW_ERR"

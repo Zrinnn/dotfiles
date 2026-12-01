@@ -11,7 +11,7 @@ HOME_ESC=$(printf '%s' "$HOME" | sed 's/[#&\\]/\\&/g')
 # files that exist only on your machine
 skip() {
     case "$1" in
-        */waybar/style.css|*/swaync/style.css|*/rofi/shared/shape.rasi|*/hypr/theme.lua|*/hypr/hyprlock-shape.conf|*/hypr/local.lua) return 0 ;;
+        */waybar/style.css|*/swaync/style.css|*/rofi/shared/shape.rasi|*/hypr/theme.lua|*/hypr/hyprlock-shape.conf|*/hypr/local.lua|*/hypr/blur.lua|*/waybar/dock-style.css|*/waybar/dock.jsonc) return 0 ;;
         *.bak|*__pycache__*|*.pyc|*~) return 0 ;;
     esac
     return 1

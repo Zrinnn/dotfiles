@@ -21,14 +21,12 @@ apply_theme() {
     # --- Rofi: switch the global shape (re-read every time rofi opens, no reload needed) ---
     ln -sf "$ROFI_SHARED/shape-$shape.rasi" "$ROFI_SHARED/shape.rasi"
 
-    # --- Waybar ---
+    # --- Waybar: the bar AND the dock (dock-style.css follows the same shape) ---
     ln -sf "$WAYBAR_DIR/$waybar_css" "$WAYBAR_DIR/style.css"
-    if pgrep -x waybar > /dev/null; then
-        pkill -SIGUSR2 -x waybar          # reload style + config in place: no restart, no flicker
-    else
-        nohup waybar >/dev/null 2>&1 &
-        disown
-    fi
+    ln -sfn "$WAYBAR_DIR/dock-$shape.css" "$WAYBAR_DIR/dock-style.css"
+    # panels.sh reloads style + config in place (no restart, no flicker) for the panels that are running, and
+    # starts the ones that are switched on but not running. A panel you switched OFF stays off.
+    "$HOME/scripts/panels.sh" reload
 
     # --- SwayNC ---
     ln -sf "$SWAYNC_DIR/$swaync_css" "$SWAYNC_DIR/style.css"
@@ -47,11 +45,11 @@ apply_theme() {
     ln -sf "$HYPR_DIR/hyprlock-shape-$shape.conf" "$HYPR_DIR/hyprlock-shape.conf"
 }
 
-options="Theme 1 (Capsule)\nTheme 2 (Cube)\nDeactivate"
+options="Theme 1 (Capsule)\nTheme 2 (Cube)\nBar and Dock"
 chosen=$(echo -e "$options" | rofi -dmenu -p "$PROMPT" -no-custom -theme "$ROFI_THEME")
 
 case "$chosen" in
     "Theme 1 (Capsule)") apply_theme "theme1.css" "style-capsule.css" "capsule" ;;
     "Theme 2 (Cube)")    apply_theme "theme2.css" "style-cube.css"    "cube" ;;
-    "Deactivate")        pkill -x waybar ;;
+    "Bar and Dock")      "$HOME/scripts/panels.sh" menu ;;   # switch the bar / the dock on or off, one at a time
 esac

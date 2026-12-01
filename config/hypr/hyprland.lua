@@ -30,8 +30,9 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("awww-daemon")
     hl.exec_cmd("~/scripts/restore-wallpaper.sh")
 
-    -- Bar + notifications. The pgrep guard means nothing starts twice if you already launched them.
-    hl.exec_cmd("pgrep -x waybar > /dev/null || waybar")
+    -- Bar + dock (two separate Waybar processes; only the ones you left switched on start, see SUPER + SHIFT + D)
+    -- and notifications. Nothing starts twice if you already launched them.
+    hl.exec_cmd("~/scripts/panels.sh start")
     hl.exec_cmd("pgrep -x swaync > /dev/null || swaync")
 end)
 
@@ -49,6 +50,22 @@ local ok = pcall(dofile, "__HOME__/.config/hypr/theme.lua")
 if not ok then
     hl.exec_cmd("notify-send 'Hypr theme' 'theme.lua failed to load, check the symlink'")
 end
+
+-------------------------
+---- BLUR (Waybar / SwayNC / Rofi) ----
+-------------------------
+-- ~/.config/hypr/blur.lua is written by ~/scripts/colors-apply.sh (SUPER + SHIFT + B switches it on / off).
+-- A missing file simply means "blur off", so nothing is reported for that case.
+local blur_ok, blur_err = pcall(dofile, "__HOME__/.config/hypr/blur.lua")
+if not blur_ok and not tostring(blur_err):find("No such file", 1, true) then
+    hl.exec_cmd("notify-send 'Hypr blur' 'blur.lua failed to load: run ~/scripts/blur.sh off'")
+end
+
+-- Dock auto-hide: the dock's Waybar is started when the mouse touches the bottom edge and stopped when it leaves
+-- (scripts/dock.py). Starting / stopping maps / unmaps its layer, and these animations make that a slide:
+-- up from the bottom edge on appearing, back down on going. The dock's layer namespace is "dock" (its Waybar "name").
+-- Speed and curve are the layersIn / layersOut lines in the animation section above.
+hl.layer_rule({ name = "dotfiles-dock-slide", match = { namespace = "dock" }, animation = "slide bottom" })
 
 -------------------------
 ---- WINDOW RULES ----
@@ -104,6 +121,10 @@ hl.bind("SUPER + TAB",  hl.dsp.exec_cmd("~/.config/rofi/launchers/status.sh"))
 hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("pkill -x rofi || ~/.config/rofi/launchers/launcher.sh"))
 hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("hyprshot -m region -o"))
 hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("~/scripts/waybar.sh"))
+hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("~/.config/rofi/launchers/colors.sh"))   -- colors menu: dark / light mode, blur
+hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd("~/scripts/panels.sh menu"))              -- bar / dock: switch each on or off
+hl.bind("SUPER + ALT + D",   hl.dsp.exec_cmd("~/scripts/panels.sh autohide toggle"))   -- dock auto-hide on / off
+hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd("~/scripts/blur.sh toggle"))              -- blur (glass) on / off for Waybar, SwayNC, Rofi
 
 -- Move focus (mainMod + arrow keys)
 hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))

@@ -10,33 +10,35 @@
 
 configuration {
     show-icons: false;
-    font: "JetBrainsMono Nerd Font 11";
+    font: "JetBrainsMono Nerd Font 9";
 }
 
 * {
-    bg:   @background;
-    fg:   @foreground;
-    line: #ffffff59;
-    cell: #ffffff1a;
-    pick: #ffffff33;
+    bg:      @ui-panel;
+    fg:      @on-surface;
+    fg-soft: @on-surface-variant;
+    line:    @outline;
+    cell:    @ui-card;
+    pick:    @primary;
+    pick-fg: @on-primary;
 }
 
 window {
     location:         north;
     anchor:           north;
     y-offset:         52px;   /* used when Waybar is running; status.sh lowers it when it is not */
-    width:            760px;
+    width:            500px;
     background-color: @bg;
     border:           1px solid;
     border-color:     @line;
     border-radius:    4px;
-    padding:          6px;
+    padding:          4px;
 }
 
 mainbox {
     orientation:      horizontal;
     background-color: transparent;
-    spacing:          6px;
+    spacing:          4px;
     children:         [ leftbox, rightbox ];
 }
 
@@ -45,7 +47,7 @@ leftbox {
     orientation:      vertical;
     expand:           true;
     background-color: transparent;
-    spacing:          5px;
+    spacing:          3px;
     children:         [ textbox-datetime, cellsbox ];
 }
 
@@ -53,7 +55,7 @@ cellsbox {
     orientation:      horizontal;
     expand:           true;
     background-color: transparent;
-    spacing:          5px;
+    spacing:          3px;
     children:         [ textbox-bat, textbox-ram, textbox-cpu ];
 }
 
@@ -62,7 +64,7 @@ textbox-datetime {
     background-color: @cell;
     text-color:       @fg;
     border-radius:    2px;
-    padding:          8px;
+    padding:          5px;
     horizontal-align: 0.5;
     vertical-align:   0.5;
     markup:           true;
@@ -73,7 +75,7 @@ textbox-bat, textbox-ram, textbox-cpu {
     background-color: @cell;
     text-color:       @fg;
     border-radius:    2px;
-    padding:          8px 6px;
+    padding:          5px 3px;
     horizontal-align: 0.5;
     vertical-align:   0.5;
     markup:           true;
@@ -85,15 +87,15 @@ rightbox {
     expand:           false;
     background-color: @cell;
     border-radius:    2px;
-    padding:          8px 10px;
-    spacing:          10px;
+    padding:          5px 8px;
+    spacing:          7px;
     children:         [ icon-cover, infobox ];
 }
 
 /* Cover art: the file is set by status.sh; hidden when there is no cover */
 icon-cover {
     expand:           false;
-    size:             104px;
+    size:             68px;
     border-radius:    2px;
     vertical-align:   0.5;
     horizontal-align: 0.0;
@@ -103,7 +105,7 @@ infobox {
     orientation:      vertical;
     expand:           false;
     background-color: transparent;
-    spacing:          3px;
+    spacing:          1px;
     children:         [ textbox-title, textbox-artist, textbox-progress, listview ];
 }
 
@@ -124,15 +126,15 @@ listview {
     fixed-height:     true;
     layout:           vertical;
     scrollbar:        false;
-    spacing:          4px;
-    margin:           4px 0px 0px 0px;
+    spacing:          3px;
+    margin:           2px 0px 0px 0px;
 }
 
 element {
     background-color: transparent;
     text-color:       @fg;
     border-radius:    2px;
-    padding:          6px;
+    padding:          3px;
 }
 
 element normal.normal {
@@ -147,13 +149,13 @@ element alternate.normal {
 
 element selected.normal {
     background-color: @pick;
-    text-color:       @fg;
+    text-color:       @pick-fg;
 }
 
 element-text {
     background-color: transparent;
     text-color:       inherit;
-    font:             "JetBrainsMono Nerd Font 14";
+    font:             "JetBrainsMono Nerd Font 11";
     horizontal-align: 0.5;
     vertical-align:   0.5;
 }

@@ -14,11 +14,13 @@ configuration {
 }
 
 * {
-    bg:   @background;
-    fg:   @foreground;
-    line: #ffffff59;
-    cell: #ffffff14;
-    pick: #ffffff38;
+    bg:      @ui-panel;
+    fg:      @on-surface;
+    fg-soft: @on-surface-variant;
+    line:    @outline;
+    cell:    @ui-card;
+    pick:    @primary;
+    pick-fg: @on-primary;
 }
 
 window {
@@ -74,7 +76,7 @@ element alternate.normal {
 
 element selected.normal {
     background-color: @pick;
-    text-color:       @fg;
+    text-color:       @pick-fg;
 }
 
 element-icon {

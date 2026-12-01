@@ -13,11 +13,12 @@ configuration {
 }
 
 * {
-    bg:        @background;
-    fg:        @foreground;
-    sel-bg:    @active-background;
-    line:      #ffffff73;
-    line-soft: #ffffff40;
+    bg:        @ui-panel;
+    fg:        @on-surface;
+    sel-bg:    @primary;
+    sel-fg:    @on-primary;
+    line:      @outline;
+    line-soft: @outline-variant;
 }
 
 window {
@@ -58,12 +59,12 @@ entry {
     background-color:  transparent;
     text-color:        @fg;
     placeholder:       "filter...";
-    placeholder-color: #ffffff60;
+    placeholder-color: @on-surface-variant;
 }
 
 listview {
     background-color: transparent;
-    lines:            3;
+    lines:            4;
     columns:          1;
     fixed-height:     false;
     scrollbar:        false;
@@ -81,7 +82,7 @@ element {
 
 element selected.normal {
     background-color: @sel-bg;
-    text-color:       @bg;
+    text-color:       @sel-fg;
     border-color:     @line;
 }
 

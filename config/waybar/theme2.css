@@ -18,7 +18,7 @@ window#waybar {
 
 tooltip {
     background: @background;
-    border: 1px solid @color8;
+    border: 1px solid @outline;
     border-radius: 0px;
 }
 
@@ -28,11 +28,11 @@ tooltip label {
 }
 
 #workspaces {
-    background-color: @background;
+    background-color: @ui-panel;
     padding: 5px 3px;
     margin: 0 0 0 12px;
     border-radius: 0px; /* Kotak tegas */
-    border: 1px solid @color8;
+    border: 1px solid @outline;
     color: @foreground;
 }
 
@@ -41,12 +41,21 @@ tooltip label {
     margin: 0px 3px;
     border-radius: 0px; /* Indicator workspace kotak */
     color: transparent;
-    background-color: @color8;
+    background-color: @state-inactive; /* balanced between the bar and @primary: readable in dark AND light mode */
+}
+
+/* order matters (same specificity): hover < urgent < active, so the active workspace stays @primary under the mouse */
+#workspaces button:hover {
+    background-color: @outline;
+}
+
+#workspaces button.urgent {
+    background-color: @error;
 }
 
 #workspaces button.active {
-    background-color: @color7;
-    color: @color7;
+    background-color: @primary;
+    color: @primary;
     min-width: 35px;
     font-size: 13px;
 }
@@ -58,35 +67,35 @@ tooltip label {
 #clock,
 #tray,
 #custom-swaync {
-    background-color: @background;
-    color: @color7;
+    background-color: @ui-panel;
+    color: @on-surface;
     padding: 0 15px;
     margin-right: 12px;
     border-radius: 0px; /* Kotak tegas */
-    border: 1px solid @color8;
+    border: 1px solid @outline;
 }
 
 /* Battery states (fixed, bright colors so they stay readable on any wallpaper palette):
  * charging / plugged = green, low = yellow, critical = red (only when not charging) */
 #battery.charging,
 #battery.plugged {
-    color: #a6e3a1;
+    color: @success;
 }
 
 #battery.warning:not(.charging) {
-    color: #f9e2af;
+    color: @warning;
 }
 
 #battery.critical:not(.charging) {
-    color: #f7768e;
+    color: @error;
 }
 
 /* Kustomisasi Khusus Modul Sholat - Kotak Tegas */
 #custom-prayer {
-    background-color: @background;
-    color: @color7;
+    background-color: @ui-panel;
+    color: @on-surface;
     border-radius: 0px; /* Kotak tegas */
-    border: 1px solid @color8;
+    border: 1px solid @outline;
     padding: 3px 15px; 
     margin-left: 12px;
     margin-right: 12px;
@@ -94,15 +103,15 @@ tooltip label {
 }
 
 #clock {
-    color: @color7;
+    color: @on-surface;
 }
 
 #pulseaudio:hover,
 #network:hover,
 #battery:hover,
 #custom-prayer:hover {
-    background-color: @color7;
-    color: @background;
+    background-color: @primary;
+    color: @on-primary;
 }
 
 #tray {

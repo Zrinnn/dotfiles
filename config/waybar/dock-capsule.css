@@ -1,0 +1,78 @@
+/* =====================================================================
+ * Dock (capsule look) - the second Waybar instance, started with dock.jsonc (see ~/scripts/dock.py).
+ * Same color tokens as the bar (colors-waybar.css, made from the wallpaper), so dark / light mode and the
+ * blur on / off switch (SUPER + SHIFT + B) apply to the dock too: @ui-panel / @ui-card are solid or glass.
+ * The dock "pill" is the centre box of the bar window; the bar window itself stays transparent.
+ * ===================================================================== */
+@import "__HOME__/.cache/wal/colors-waybar.css";
+
+* {
+    border: none;
+    border-radius: 0px;
+    font-family: "Adwaita Sans", "JetBrainsMono Nerd Font Propo", sans-serif;
+    font-weight: bold;
+    transition: all 0.2s cubic-bezier(0.4, 0.0, 0.2, 1);
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+}
+
+window#waybar.dock {
+    background: transparent;
+}
+
+tooltip {
+    background: @background;
+    border: 1px solid @outline-variant;
+    border-radius: 12px;
+}
+
+tooltip label {
+    color: @foreground;
+    padding: 6px;
+}
+
+/* the dock itself */
+window#waybar.dock .modules-center {
+    background-color: @ui-panel;
+    border: 1px solid @outline;
+    border-radius: 20px;
+    padding: 4px 7px;
+}
+
+/* one tile per app: pinned apps (image modules) and running apps (taskbar buttons) */
+window#waybar.dock #image,
+window#waybar.dock #taskbar button {
+    background-color: transparent;
+    border-radius: 14px;
+    padding: 4px 4px 6px 4px;
+    margin: 0 1px;
+}
+
+window#waybar.dock #image:hover,
+window#waybar.dock #taskbar button:hover {
+    background-color: @ui-card-hover;
+}
+
+window#waybar.dock #image:active,
+window#waybar.dock #taskbar button:active {
+    background-color: @ui-card;
+}
+
+/* running apps that are not pinned: a short bar under the icon, in the accent color
+ * (pinned apps draw the same bar inside their icon, see dock.py) */
+window#waybar.dock #taskbar button {
+    background-image: linear-gradient(to right, transparent 38%, @primary 38%, @primary 62%, transparent 62%);
+    background-size: 100% 3px;
+    background-repeat: no-repeat;
+    background-position: center bottom;
+}
+
+/* the focused window */
+window#waybar.dock #taskbar button.active {
+    background-color: @ui-card;
+}
+
+window#waybar.dock #taskbar button.urgent {
+    background-color: @error;
+}

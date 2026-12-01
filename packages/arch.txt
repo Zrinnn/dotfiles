@@ -15,7 +15,7 @@ dolphin                        # file manager (SUPER + E)
 awww                           # wallpaper daemon (formerly swww), also plays GIFs
 
 # --- theming ---
-python-pywal                   # colors from the wallpaper
+python-pillow                  # reads the wallpaper to find its dominant colors (colorgen.py)
 imagemagick                    # thumbnails, wallpaper previews, lock-screen image
 ttf-jetbrains-mono-nerd        # main font (+ icons)
 adwaita-fonts                  # Waybar font (Adwaita Sans)
@@ -43,4 +43,6 @@ qt6-wayland                    # Qt apps on Wayland
 git                            # to clone/update this repo
 
 # --- optional ---
+?papirus-icon-theme            # nicer app icons for the dock (any icon theme works; without one the dock falls back to what is installed)
 ?python-pywalfox               # also theme Firefox/Zen with the wallpaper colors (needs the Pywalfox browser add-on)
+?python-pywal                 # fallback color generator, only used if colorgen.py fails

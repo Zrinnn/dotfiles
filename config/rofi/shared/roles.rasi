@@ -1,0 +1,46 @@
+/* =====================================================================
+ * Rofi color ROLES - the one place that maps the generated color tokens to the names the
+ * launcher / power-menu / color (wifi, bluetooth, audio) styles use.
+ *
+ * Tokens come from ~/.cache/wal/colors-rofi-dark.rasi (made by scripts/colorgen.py from the DOMINANT
+ * colors of the wallpaper, for the current dark/light mode and blur setting). Nothing in here is a fixed color,
+ * so every style that imports this file follows the wallpaper. Import it AFTER the colors file.
+ *
+ * Every text/background pair below is a tonal pair of the same palette (>= 6:1 contrast in both modes,
+ * checked by tools/check-contrast.py). Rows:  normal = transparent (the panel shows through)
+ *   selected = primary / on-primary          (clearly visible in dark AND light mode)
+ *   active   = secondary-container           (e.g. the connected wifi / current audio device)
+ *   urgent   = error-container
+ *   selected + active = tertiary, selected + urgent = error
+ * ui-panel / ui-card are solid colors, or translucent glass when blur is on.
+ * ===================================================================== */
+* {
+    border-colour:               var(outline);
+    handle-colour:               var(primary);
+    background-colour:           var(ui-panel);
+    background-colour2:          var(ui-card);
+    foreground-colour:           var(on-surface);
+    alternate-background:        var(ui-card);
+
+    normal-background:           transparent;
+    normal-foreground:           var(on-surface);
+    alternate-normal-background: transparent;
+    alternate-normal-foreground: var(on-surface);
+
+    urgent-background:           var(error-container);
+    urgent-foreground:           var(on-error-container);
+    alternate-urgent-background: var(error-container);
+    alternate-urgent-foreground: var(on-error-container);
+
+    active-background:           var(secondary-container);
+    active-foreground:           var(on-secondary-container);
+    alternate-active-background: var(secondary-container);
+    alternate-active-foreground: var(on-secondary-container);
+
+    selected-normal-background:  var(primary);
+    selected-normal-foreground:  var(on-primary);
+    selected-urgent-background:  var(error);
+    selected-urgent-foreground:  var(on-error);
+    selected-active-background:  var(tertiary);
+    selected-active-foreground:  var(on-tertiary);
+}

@@ -32,7 +32,7 @@ die()  { printf '%s✗ %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
 
 # ------------------------------------------------------------------ options
 YES=0; DRY=0; DO_PKG=1; PKG_ONLY=0; OPTIONAL=0; RESTORE=""
-THEME=""; PRAYER=""; LAT=""; LON=""; METHOD=""
+THEME=""; PRAYER=""; LAT=""; LON=""; METHOD=""; REBOOT="ask"
 
 usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,2\}//'; cat <<'EOF'
 
@@ -46,6 +46,8 @@ Options:
       --prayer         keep/restore the prayer-times widget (default)
       --lat X --lon Y  location for the prayer times
       --method N       prayer calculation method (11 Kemenag, 2 ISNA, 3 MWL, 4 Umm al-Qura, 5 Egypt)
+      --reboot         reboot automatically when everything is done (default: ask)
+      --no-reboot      never ask to reboot
       --dry-run        only show what would be done
       --restore        undo the LAST install (put back the files it replaced)
       --restore-first  go back to how your files were before the FIRST install
@@ -66,6 +68,8 @@ while [ $# -gt 0 ]; do
         --lon) LON="${2:-}"; shift ;;
         --method) METHOD="${2:-}"; shift ;;
         --dry-run) DRY=1 ;;
+        --reboot) REBOOT=yes ;;
+        --no-reboot) REBOOT=no ;;
         --restore) RESTORE=latest ;;
         --restore-first) RESTORE=first ;;
         -h|--help) usage; exit 0 ;;
@@ -276,11 +280,12 @@ link() {   # link <target> <linkpath>
     run ln -sfn "$1" "$2"
 }
 link "$HOME/.config/waybar/$WB"                      "$HOME/.config/waybar/style.css"
+link "$HOME/.config/waybar/dock-$THEME.css"          "$HOME/.config/waybar/dock-style.css"
 link "$HOME/.config/swaync/style-$THEME.css"         "$HOME/.config/swaync/style.css"
 link "$HOME/.config/rofi/shared/shape-$THEME.rasi"   "$HOME/.config/rofi/shared/shape.rasi"
 link "$HOME/.config/hypr/theme-$THEME.lua"           "$HOME/.config/hypr/theme.lua"
 link "$HOME/.config/hypr/hyprlock-shape-$THEME.conf" "$HOME/.config/hypr/hyprlock-shape.conf"
-ok "Waybar, SwayNC, Rofi, Hyprland and hyprlock use the $THEME theme (switch later with SUPER + SHIFT + W)"
+ok "Waybar (bar + dock), SwayNC, Rofi, Hyprland and hyprlock use the $THEME theme (switch later with SUPER + SHIFT + W)"
 
 # ------------------------------------------------------------------ prayer-times widget
 step "Prayer-times widget"
@@ -312,35 +317,69 @@ else
     fi
 fi
 
-# ------------------------------------------------------------------ first colors / wallpaper
-step "Colors (pywal)"
-if ! command -v wal > /dev/null; then
-    warn "pywal (wal) is not installed yet: Waybar/SwayNC need its colors. Install python-pywal, then run ./install.sh again."
+# ------------------------------------------------------------------ wallpaper + colors
+# Goal: after the reboot there is already a wallpaper and a complete set of colors,
+# so Waybar, SwayNC, Rofi and kitty work immediately and nobody has to pick a wallpaper first.
+step "Wallpaper and colors"
+WAL_CACHE="$HOME/.cache/wal"
+CUR_FILE="$HOME/.cache/current-wallpaper"
+WAL_NEEDED=(colors colors-waybar.css colors-rofi-dark.rasi colors-kitty.conf)
+colors_ready() { local f; for f in "${WAL_NEEDED[@]}"; do [ -s "$WAL_CACHE/$f" ] || return 1; done; }
+
+CUR=""; [ -s "$CUR_FILE" ] && CUR=$(head -n1 "$CUR_FILE")
+if [ "$DRY" -eq 1 ]; then
+    info "(dry-run) would set the default wallpaper and generate the colors"
+elif colors_ready && [ -n "$CUR" ] && [ -f "$CUR" ]; then
+    ok "wallpaper and colors already set up (kept: $(basename "$CUR"))"
 else
-    WALL_DIR="$HOME/walls"
-    IMG=$(find "$WALL_DIR" -maxdepth 2 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2> /dev/null | sort | head -n1)
+    # 1) which image: the default one that ships with this repo, else any image in ~/walls, else a generated one
     IM=""; command -v magick > /dev/null && IM=magick; [ -z "$IM" ] && command -v convert > /dev/null && IM=convert
-    if [ -z "$IMG" ] && [ -n "$IM" ]; then
-        run mkdir -p "$WALL_DIR"
-        IMG="$WALL_DIR/default.png"
-        run $IM -size 1920x1080 gradient:'#0f1420-#3b2a5a' "$IMG"
-        info "no wallpaper found, generated a simple one: ~/walls/default.png"
+    IMG="$HOME/walls/default.jpg"
+    if [ ! -f "$IMG" ]; then
+        IMG=$(find "$HOME/walls" -maxdepth 2 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2> /dev/null | sort | head -n1)
     fi
-    if [ -z "$IMG" ]; then
-        warn "no wallpaper available (put images in ~/walls and use SUPER + W)"
-    elif [ "$DRY" -eq 1 ]; then
-        info "(dry-run) wal -i $IMG"
-    else
-        if [ -s "$HOME/.cache/wal/colors-waybar.css" ] && [ -s "$HOME/.cache/current-wallpaper" ]; then
-            ok "colors already generated (kept: your current wallpaper stays)"
+    if [ -z "$IMG" ] && [ -n "$IM" ]; then
+        mkdir -p "$HOME/walls"; IMG="$HOME/walls/default.png"
+        $IM -size 1920x1080 gradient:'#0f1420-#3b2a5a' "$IMG" 2> /dev/null || IMG=""
+    fi
+
+    # 2) colors from the DOMINANT colors of that image (colorgen.py: python + Pillow), dark mode to start with.
+    #    colors-apply.sh falls back to pywal if that fails. Its messages are kept, not hidden.
+    if [ -n "$IMG" ]; then
+        WALLOG=$(mktemp)
+        if "$HOME/scripts/colors-apply.sh" --mode dark --image "$IMG" --no-reload > "$WALLOG" 2>&1 && colors_ready; then
+            ok "colors generated from $(basename "$IMG") (dark mode; SUPER + SHIFT + C switches dark/light)"
         else
-            wal -i "$IMG" -n -q && ok "colors generated from $(basename "$IMG")"
-            printf '%s\n' "$IMG" > "$HOME/.cache/current-wallpaper"
-            mkdir -p "$HOME/.cache/hyprlock"
-            if [ -n "$IM" ]; then $IM "${IMG}[0]" -auto-orient -resize "1920x1080^" "$HOME/.cache/hyprlock/wallpaper.png" 2> /dev/null
-            else cp "$IMG" "$HOME/.cache/hyprlock/wallpaper.png"; fi
+            warn "could not create the colors from the wallpaper. Its last messages:"
+            tail -n 5 "$WALLOG" | sed 's/^/        /'
         fi
-        [ -s "$HOME/.cache/wal/colors-waybar.css" ] || warn "colors-waybar.css was not created; check that ~/.config/wal/templates exists"
+        rm -f "$WALLOG"
+    fi
+
+    # 3) safety net: whatever happened above, make sure the colors exist (pre-generated default palette)
+    if ! colors_ready; then
+        for f in "$REPO"/defaults/wal-cache/*; do
+            [ -f "$f" ] || continue
+            [ -s "$WAL_CACHE/$(basename "$f")" ] || install -D -m 644 "$f" "$WAL_CACHE/$(basename "$f")"
+        done
+        if colors_ready; then
+            ok "using the built-in default colors (everything works; press SUPER + W and pick a wallpaper to get colors from it)"
+        else
+            warn "could not create any colors; Waybar and Rofi will not start correctly"
+        fi
+    fi
+
+    # 4) remember the wallpaper (restore-wallpaper.sh applies it at every login) and make the lock-screen image
+    if [ -n "$IMG" ]; then
+        printf '%s\n' "$IMG" > "$CUR_FILE"
+        mkdir -p "$HOME/.cache/hyprlock"
+        if [ -n "$IM" ]; then $IM "${IMG}[0]" -auto-orient -resize "1920x1080^" "$HOME/.cache/hyprlock/wallpaper.png" 2> /dev/null
+        else cp "$IMG" "$HOME/.cache/hyprlock/wallpaper.png"; fi
+        # already inside a Hyprland session with the daemon running? show it right away
+        pgrep -x awww-daemon > /dev/null && awww img "$IMG" -t none > /dev/null 2>&1
+        ok "wallpaper set: $(basename "$IMG") (applied automatically at every login)"
+    else
+        warn "no wallpaper image available: put one in ~/walls and press SUPER + W after logging in"
     fi
 fi
 
@@ -369,21 +408,52 @@ fi
 
 # ------------------------------------------------------------------ reload running programs
 if [ "$DRY" -ne 1 ]; then
-    pgrep -x waybar > /dev/null && pkill -SIGUSR2 -x waybar
+    "$HOME/scripts/panels.sh" refresh
     command -v swaync-client > /dev/null && pgrep -x swaync > /dev/null && { swaync-client -R > /dev/null 2>&1; swaync-client -rs > /dev/null 2>&1; }
     pgrep -x kitty > /dev/null && pkill -USR1 -x kitty
 fi
 
+# ------------------------------------------------------------------ final check
+step "Final check"
+missing_cmds=()
+for c in Hyprland hyprctl hyprlock waybar swaync swaync-client rofi kitty awww awww-daemon python3 playerctl brightnessctl; do
+    command -v "$c" > /dev/null || missing_cmds+=("$c")
+done
+if [ "${#missing_cmds[@]}" -eq 0 ]; then ok "all programs are installed"
+else warn "not found: ${missing_cmds[*]}  (those parts will not work until the packages are installed)"; fi
+python3 -c "import PIL" 2> /dev/null || warn "python-pillow is missing: colors cannot be made from your wallpapers (install it, then press SUPER + W once)"
+if [ "$DRY" -ne 1 ]; then
+    colors_ready && ok "colors are ready" || warn "colors are missing"
+    [ -f "$HOME/.config/hypr/hyprland.lua" ] && ok "Hyprland config is in place" || warn "~/.config/hypr/hyprland.lua is missing"
+fi
+
 # ------------------------------------------------------------------ done
-printf '\n%s%sAll done.%s\n' "$G" "$B" "$N"
+printf '\n%s%sAll done! Everything is installed and configured.%s\n' "$G" "$B" "$N"
 [ "$DRY" -ne 1 ] && [ -n "$MANIFEST" ] && [ -f "$MANIFEST" ] && info "Backup of replaced files: ${BACKUP/#$HOME/~}   (undo: ./install.sh --restore, original state: --restore-first)"
 cat <<EOF
 
-Next steps:
-  1. Log out and start Hyprland (pick "Hyprland" in your login manager, or run \`Hyprland\` from a TTY).
-     Waybar, SwayNC and your wallpaper start by themselves.
-  2. Put wallpapers in ~/walls (sub-folders are fine) and press SUPER + W to choose one.
-  3. SUPER + SHIFT + W switches the whole look between cube and capsule.
-  4. Monitor layout: edit ~/.config/hypr/local.lua (see local.lua.example next to it).
+After the reboot:
+  * log in and choose "Hyprland" (login manager), or type \`Hyprland\` on the TTY
+  * your wallpaper and colors are already set; add your own images to ~/walls and press SUPER + W to change the wallpaper
+  * SUPER + SHIFT + W switches between the cube and capsule looks
+  * SUPER + SHIFT + D switches the bar and the dock on / off (each on its own), SUPER + SHIFT + B the blur
+  * monitor layout: ~/.config/hypr/local.lua (samples in local.lua.example)
   Keybindings and customisation: see README.md
 EOF
+
+[ "$DRY" -eq 1 ] && exit 0
+[ "$REBOOT" = no ] && exit 0
+do_reboot=0
+if [ "$REBOOT" = yes ]; then
+    do_reboot=1
+elif [ "$YES" -ne 1 ] && [ -t 0 ]; then
+    printf '\n'
+    ask "Everything is set up. Reboot now?" n && do_reboot=1
+fi
+if [ "$do_reboot" -eq 1 ]; then
+    info "Rebooting in ${REBOOT_DELAY:-5} seconds (press Ctrl+C to cancel)..."
+    sleep "${REBOOT_DELAY:-5}"
+    systemctl reboot || sudo reboot
+else
+    info "Reboot whenever you are ready (\`reboot\`) to start your new desktop."
+fi
