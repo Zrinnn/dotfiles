@@ -88,8 +88,9 @@ hl.config({ decoration = { blur = { enabled = true } } })
 
 -- ignore_alpha: pixels at or below this opacity are not blurred, so only the translucent pills / panels / cards
 -- are blurred and the empty (fully transparent) space around them is left alone.
--- "dock" is the dock's namespace: Waybar uses the config "name" of an instance as its layer namespace.
-for _, ns in ipairs({ "waybar", "dock", "swaync-control-center", "swaync-notification-window", "rofi" }) do
+-- "dock" / "unified" are the namespaces of the dock and of the connected bar: Waybar uses the config "name" of an
+-- instance as its layer namespace.
+for _, ns in ipairs({ "waybar", "dock", "unified", "swaync-control-center", "swaync-notification-window", "rofi" }) do
     hl.layer_rule({
         name         = "dotfiles-blur-" .. ns,
         match        = { namespace = ns },

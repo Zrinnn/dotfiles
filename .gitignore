@@ -1,0 +1,19 @@
+# --- theme-switcher state: created by install.sh / waybar.sh, different per machine ---
+config/waybar/style.css
+config/swaync/style.css
+config/rofi/shared/shape.rasi
+config/hypr/theme.lua
+config/hypr/hyprlock-shape.conf
+config/hypr/local.lua
+config/hypr/blur.lua
+config/waybar/dock-style.css
+config/waybar/dock.jsonc
+config/waybar/unified.jsonc
+config/waybar/unified-style.css
+
+# --- junk ---
+__pycache__/
+*.pyc
+*.bak
+*~
+.DS_Store

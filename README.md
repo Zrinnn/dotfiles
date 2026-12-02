@@ -83,7 +83,9 @@ Files that did not change are skipped. Your own machine-specific settings are ne
 | `SUPER + SHIFT + C` | **colors menu: dark / light mode, blur** |
 | `SUPER + SHIFT + B` | **blur (glass) on / off** for Waybar, the dock, SwayNC and Rofi |
 | `SUPER + SHIFT + D` | **bar / dock: switch each on or off, and dock auto-hide** |
-| `SUPER + ALT + D` | **dock auto-hide on / off** |
+| `SUPER + ALT + D` | **auto-hide on / off** (the dock, or the whole bar in the unified layout) |
+| `SUPER + ALT + L` | **layout: split (bar + dock) <-> one connected bar** |
+| `SUPER + ALT + P` | **position of the connected bar: top -> right -> bottom -> left** |
 | `SUPER + M` | power menu |
 | `SUPER + SHIFT + S` | screenshot of a region |
 | `SUPER + S` | scratchpad workspace |
@@ -116,6 +118,21 @@ How strong the glass is: `BLUR_ALPHA` and `BLUR_TINT` at the top of `scripts/col
 
 The color menu is meant to hold every color feature: to add one, add a line (`"label|command"`) to the `ENTRIES` list in `config/rofi/launchers/colors.sh`.
 
+## Dock and the connected bar
+
+Two layouts (`SUPER + ALT + L`, or the *Layout* line of the `SUPER + SHIFT + D` menu, or `~/scripts/panels.sh layout split|unified|toggle`):
+
+* **split** (default): your top bar, and, separately, the dock.
+* **unified**: ONE connected bar, like the Windows 11 taskbar. Your bar's modules sit at the two ends (workspaces and prayer times left; tray, battery, volume, network, clock and notifications right), the dock (pinned and running apps) sits in the middle, and nothing floats as a separate pill. It is generated from `config.jsonc` (so your module settings stay yours) and `dock-apps.conf` (the apps). It follows the cube / capsule theme, dark / light mode and the blur switch like everything else.
+
+The unified bar can sit on any edge: `~/scripts/panels.sh position top|bottom|left|right|next` (`SUPER + ALT + P`). On the **left / right** it is a vertical bar and the modules switch to short formats (clock `19 / 20`, icons only for battery and volume, and the prayer times become just the mosque icon: hover it for the whole day's schedule). Its auto-hide (`SUPER + ALT + D`, off by default for the unified bar; `@unified-autohide` in `dock-apps.conf`) slides it in from whichever edge it sits on: put the mouse on that edge, anywhere along it. Size: `@unified-size`.
+
+In the unified bar the notification button is a three-line "menu" icon (a small dot appears when there are notifications, it is dimmed in do-not-disturb); click it for the control center as before.
+
+**Prayer tooltip** (every layout): the whole day, with each prayer marked as *passed* (dimmed, with a check), *in progress* (highlighted, with how long ago the adhan was) or *next* (with a countdown); after Isya the next one is tomorrow's Subuh. `scripts/prayer_times.py --compact` prints only the icon; the colors come from the wallpaper palette.
+
+Switching layout stops both panels and starts the new ones; your bar on / off and dock on / off choices are kept.
+
 ## Dock
 
 A macOS-style dock at the bottom of the screen. It is a second `waybar` process with its own config, so it can be switched on or off without touching the top bar.
@@ -126,7 +143,7 @@ A macOS-style dock at the bottom of the screen. It is a second `waybar` process 
 | Auto-hide | `SUPER + ALT + D`, the menu, or `~/scripts/panels.sh autohide on\|off\|toggle`. **On:** the dock is hidden and **slides up** when the mouse touches the bottom edge (middle of the screen), and **slides down** shortly after the mouse leaves; it floats over windows and takes no screen space. **Off:** always visible. Remembered; default is the `@autohide` line of `dock-apps.conf` |
 | Pinned apps | `~/.config/waybar/dock-apps.conf` (one line per app, explained inside), then `~/scripts/panels.sh restart dock` |
 | Click / middle click / right click | focus or start the app / always start a new window / close the app's windows |
-| Auto-hide style | `@autohide-style slide` (default) or `instant` in `dock-apps.conf`. *slide*: a small watcher starts the dock's Waybar when the mouse touches the bottom edge and stops it when the mouse leaves; Hyprland animates that (`hl.layer_rule` for the namespace `dock` in `hyprland.lua`, speed/curve = your `layersIn` / `layersOut` lines), so it takes a moment (Waybar's start-up) to appear. *instant*: it appears at once, without animation |
+| Auto-hide style | `@autohide-style slide` (default) or `instant` in `dock-apps.conf`. *slide*: a small watcher starts the dock's Waybar when the mouse touches the bottom edge and stops it when the mouse leaves; Hyprland animates that (`hl.layer_rule` for the namespace `dock` in `hyprland.lua`, speed/curve = your `layersIn` / `layersOut` lines), so it takes a moment (Waybar's start-up) to appear. The watcher prepares the icons before it starts the dock (`~/.cache/dock/out-<id>.txt`), so the dock slides in complete instead of filling in icon by icon. *instant*: it appears at once, without animation |
 | Running apps that are not pinned | shown after the pinned ones; the bar under an icon means the app is running |
 | Look | follows the cube / capsule theme (`dock-cube.css`, `dock-capsule.css`), dark / light mode and the blur switch |
 

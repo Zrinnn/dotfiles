@@ -44,6 +44,8 @@ PAIRS = [
     ("rofi: selected+active text",            "tertiary",                  "on_tertiary",              4.5),
     ("rofi: selected+urgent text",            "error",                     "on_error",                 4.5),
     ("waybar: inactive dot vs bar",           "surface",                   "state_inactive",           2.4),
+    ("unified bar: workspace dot on track",   "surface_container_high",    "outline",                  3.0),
+    ("unified bar: active pill on track",     "surface_container_high",    "primary",                  4.5),
     ("waybar: inactive vs ACTIVE dot",        "state_inactive",            "primary",                  2.4),
     ("hover button text",                     "primary",                   "on_primary",               4.5),
     ("danger button text",                    "error",                     "on_error",                 4.5),

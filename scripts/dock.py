@@ -10,11 +10,20 @@
                                 bottom edge, hide it again when the mouse leaves; see "auto-hide" below
     dock.py autohide-state      print "on" or "off"
     dock.py autohide-mode       print "off", "slide" or "instant"
+    dock.py gen-unified         write unified.jsonc + unified-style.css (the "unified" layout, see below)
+    dock.py layout | position   print the current layout ("split" / "unified") / position (top bottom left right)
 
 The pinned apps are listed in dock-apps.conf (see that file). Pinned apps are Waybar `image` modules whose icon
 is made here: the app icon on a transparent canvas plus, when the app is running, a small indicator bar in the
 primary color of the current wallpaper palette. Apps that are running but NOT pinned appear through Waybar's
 `wlr/taskbar` module. Colors of the dock itself come from dock-capsule.css / dock-cube.css (same tokens as the bar).
+
+LAYOUTS (`panels.sh layout`, `@layout` in dock-apps.conf):
+  split    the top bar (config.jsonc) and, separately, the dock at the bottom edge.
+  unified  ONE connected bar, like the Windows 11 taskbar: the bar's left and right modules at the two ends, the
+           dock (pinned + running apps) in the middle. Its position is top, bottom, left or right (`panels.sh
+           position`); on the left / right it is a vertical bar and the modules switch to short formats.
+           It is generated from config.jsonc (your modules and their settings) + dock-apps.conf (the apps).
 
 AUTO-HIDE has two styles (`@autohide-style` in dock-apps.conf):
   slide    (default) the watcher STARTS the dock's Waybar when the mouse touches the bottom edge and STOPS it when
@@ -24,6 +33,11 @@ AUTO-HIDE has two styles (`@autohide-style` in dock-apps.conf):
            Hyprland cannot animate.)
   instant  the dock is started hidden (Waybar `start_hidden`) and told by signals: SIGUSR1 = show, SIGUSR2 = hide.
            No animation, but it appears without any start-up delay.
+In the slide style the icons must be ready in the dock's FIRST frame: Waybar runs every image module's `exec` one
+after another on its main thread, so five `python dock.py icon` calls (~60 ms each) made the icons pop in one by one.
+Instead the watcher (already running, Pillow already loaded) prepares one small file per app BEFORE it starts the
+dock (~/.cache/dock/out-<id>.txt: icon path + tooltip) and keeps them up to date while the dock is shown; the
+modules just `cat` them (a few ms each).
 The mouse position comes straight from Hyprland's IPC socket (no process is spawned while watching).
 With auto-hide the dock does not reserve screen space; it floats over the windows while it is shown.
 The on/off choice is kept in ~/.cache/dock-autohide (switch it with `panels.sh autohide toggle`); the default is
@@ -31,7 +45,8 @@ the `@autohide` line of dock-apps.conf.
 
 Needs: python-pillow (already needed by colorgen.py). For SVG icons: rsvg-convert or ImageMagick.
 Environment overrides (for testing): DOCK_CONF, DOCK_OUT, DOCK_CACHE, DOCK_WAL, DOCK_CLIENTS_JSON,
-DOCK_ICON_ROOTS, DOCK_APP_DIRS, DOCK_ICON_THEME, DOCK_HYPR_SOCK, DOCK_STATE.
+DOCK_ICON_ROOTS, DOCK_APP_DIRS, DOCK_ICON_THEME, DOCK_HYPR_SOCK, DOCK_STATE, DOCK_UNI_STATE, DOCK_LAYOUT_STATE,
+DOCK_POS_STATE, DOCK_BAR_CONF, DOCK_UNI_OUT, DOCK_UNI_CSS, DOCK_STYLE_LINK.
 """
 import glob
 import hashlib
@@ -54,9 +69,17 @@ WAL = os.environ.get("DOCK_WAL", f"{HOME}/.cache/wal")
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
 SELF = os.path.abspath(__file__)
 
-STATE_FILE = os.environ.get("DOCK_STATE", f"{HOME}/.cache/dock-autohide")
+STATE_FILE = os.environ.get("DOCK_STATE", f"{HOME}/.cache/dock-autohide")           # auto-hide of the dock (split)
+UNI_STATE_FILE = os.environ.get("DOCK_UNI_STATE", f"{HOME}/.cache/bar-autohide")    # auto-hide of the unified bar
+LAYOUT_FILE = os.environ.get("DOCK_LAYOUT_STATE", f"{HOME}/.cache/bar-layout")
+POS_FILE = os.environ.get("DOCK_POS_STATE", f"{HOME}/.cache/bar-position")
+BAR_CONF = os.environ.get("DOCK_BAR_CONF", f"{HOME}/.config/waybar/config.jsonc")
+UNI_JSON = os.environ.get("DOCK_UNI_OUT", f"{HOME}/.config/waybar/unified.jsonc")
+UNI_CSS = os.environ.get("DOCK_UNI_CSS", f"{HOME}/.config/waybar/unified-style.css")
+STYLE_LINK = os.environ.get("DOCK_STYLE_LINK", f"{HOME}/.config/waybar/style.css")  # -> theme1.css (capsule) / theme2.css (cube)
 DEFAULTS = {"size": "38", "exclusive": "true", "margin": "8", "running-slots": "6", "ignore": "",
-            "autohide": "on", "autohide-delay": "600", "autohide-style": "slide"}
+            "autohide": "on", "autohide-delay": "600", "autohide-style": "slide",
+            "layout": "split", "position": "bottom", "unified-size": "28", "unified-autohide": "off"}
 CANVAS_W, CANVAS_H = 128, 144          # 128x128 icon + 16px strip for the running indicator
 
 
@@ -107,27 +130,58 @@ def truthy(v):
     return str(v).strip().lower() in ("true", "yes", "1", "on")
 
 
-def autohide_enabled():
-    """The runtime choice (~/.cache/dock-autohide, set by `panels.sh autohide`) wins over the @autohide default."""
+def conf_value(key, default):
     try:
-        with open(STATE_FILE, encoding="utf-8") as f:
-            return f.read().strip().lower() == "on"
+        return parse_conf()[0].get(key, default)
+    except OSError:
+        return default
+
+
+def read_choice(path, valid, conf_key, default):
+    """A runtime choice kept in a cache file (set by panels.sh) wins over the default in dock-apps.conf."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            v = f.read().strip().lower()
+        if v in valid:
+            return v
     except OSError:
         pass
+    v = str(conf_value(conf_key, default)).strip().lower()
+    return v if v in valid else default
+
+
+def layout():
+    return read_choice(LAYOUT_FILE, ("split", "unified"), "layout", "split")
+
+
+def position():
+    return read_choice(POS_FILE, ("top", "bottom", "left", "right"), "position", "bottom")
+
+
+def current_shape():
+    """"cube" or "capsule", from where the bar's style.css points (theme2.css = cube)."""
     try:
-        return truthy(parse_conf()[0]["autohide"])
+        return "cube" if os.path.realpath(STYLE_LINK).endswith("theme2.css") else "capsule"
     except OSError:
-        return False
+        return "capsule"
+
+
+def autohide_enabled():
+    """Auto-hide belongs to whatever the layout shows: the dock (split) or the unified bar."""
+    if layout() == "unified":
+        v = read_choice(UNI_STATE_FILE, ("on", "off"), "unified-autohide", "off")
+    else:
+        raw = conf_value("autohide", "on")
+        default = "on" if truthy(raw) else "off"
+        v = read_choice(STATE_FILE, ("on", "off"), "autohide", default)
+    return v == "on"
 
 
 def autohide_mode():
     """"off" | "slide" | "instant" (see the docstring)."""
     if not autohide_enabled():
         return "off"
-    try:
-        style = parse_conf()[0]["autohide-style"].strip().lower()
-    except OSError:
-        style = "slide"
+    style = str(conf_value("autohide-style", "slide")).strip().lower()
     return "instant" if style == "instant" else "slide"
 
 
@@ -177,11 +231,12 @@ def gen():
         cfg["start_hidden"] = True
         cfg["on-sigusr1"] = "show"
         cfg["on-sigusr2"] = "hide"
+    fast = mode == "slide"                             # icons prepared in advance, modules only `cat` them
     for a in apps:
         cfg[f"image#dock-{a['id']}"] = {
-            "exec": f"{SELF} icon {a['id']}",
+            "exec": f"cat {shlex.quote(out_file(a['id']))}" if fast else f"{SELF} icon {a['id']}",
             "size": size,
-            "interval": 2,
+            "interval": 1 if fast else 2,
             "tooltip": True,
             "on-click": f"{SELF} launch {a['id']}",
             "on-click-middle": f"{SELF} launch --new {a['id']}",
@@ -194,11 +249,366 @@ def gen():
         json.dump(cfg, f, indent=2, ensure_ascii=False)
         f.write("\n")
     os.replace(tmp, OUT_JSON)
+    if fast:
+        refresh_icons(apps)                            # the files the `cat` modules read must exist before the dock starts
 
 
 # ----------------------------------------------------------------------------------------------
 # running windows (Hyprland)
 # ----------------------------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------------
+# unified layout: one connected bar with the dock in the middle
+# ----------------------------------------------------------------------------------------------
+def strip_jsonc(text):
+    """Remove // and /* */ comments (not inside strings) and trailing commas, so json can read a Waybar config."""
+    out, i, n = [], 0, len(text)
+    in_str = esc = False
+    while i < n:
+        c = text[i]
+        if in_str:
+            out.append(c)
+            if esc:
+                esc = False
+            elif c == "\\":
+                esc = True
+            elif c == '"':
+                in_str = False
+            i += 1
+        elif c == '"':
+            in_str = True
+            out.append(c)
+            i += 1
+        elif c == "/" and text[i + 1:i + 2] == "/":
+            while i < n and text[i] != "\n":
+                i += 1
+        elif c == "/" and text[i + 1:i + 2] == "*":
+            j = text.find("*/", i + 2)
+            i = n if j < 0 else j + 2
+        else:
+            out.append(c)
+            i += 1
+    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+
+
+def load_jsonc(path):
+    with open(path, encoding="utf-8") as f:
+        return json.loads(strip_jsonc(f.read()))
+
+
+def unified_geometry(s, shape):
+    """-> (thickness of the bar in px, outer margin in px). Capsule floats a little; cube is flush with the edge."""
+    size = int(s["unified-size"])
+    return size + 18, (6 if shape == "capsule" else 0)
+
+
+def gen_unified():
+    s, apps = parse_conf()
+    pos, shape, mode = position(), current_shape(), autohide_mode()
+    vertical = pos in ("left", "right")
+    size = int(s["unified-size"])
+    thick, m = unified_geometry(s, shape)
+    base = load_jsonc(BAR_CONF)
+
+    skip = ("position", "margin-top", "margin-bottom", "margin-left", "margin-right", "height", "width", "layer",
+            "exclusive", "name", "start_hidden", "on-sigusr1", "on-sigusr2")
+    cfg = {k: v for k, v in base.items() if not k.startswith("modules-") and k not in skip}
+
+    left = list(base.get("modules-left", []))
+    right = list(base.get("modules-right", []))
+    extra = list(base.get("modules-center", []))          # your centre modules (the clock) move to the right end,
+    if right and right[-1] == "custom/swaync":            # next to the notification button, like Windows 11
+        right = right[:-1] + extra + right[-1:]
+    else:
+        right += extra
+
+    fast = mode == "slide"                                 # icons prepared in advance, modules only `cat` them
+    names = [f"image#unified-{a['id']}" for a in apps]
+    head = {
+        "name": "unified",                                 # CSS: window#waybar.unified; also the layer namespace
+        "layer": "top",
+        "position": pos,
+        "exclusive": mode == "off",                        # a hiding bar must not reserve screen space
+        "spacing": 0,
+        "modules-left": left,
+        "modules-center": names + ["wlr/taskbar"],
+        "modules-right": right,
+    }
+    head["width" if vertical else "height"] = thick
+    side = {"top": ("top", "left", "right"), "bottom": ("bottom", "left", "right"),
+            "left": ("left", "top", "bottom"), "right": ("right", "top", "bottom")}[pos]
+    if m:
+        for k in side:
+            head[f"margin-{k}"] = m
+    cfg = {**head, **cfg}
+
+    if vertical:                                           # a narrow bar: short formats, text turned
+        if "clock" in cfg:
+            cfg["clock"] = {**cfg["clock"], "format": "{:%H\n%M}", "format-alt": "{:%d\n%b}", "tooltip": True,
+                            "tooltip-format": "{:%A, %d %B %Y}"}
+        if "battery" in cfg:
+            icon = {"format": "{icon}", "format-charging": "{icon}", "format-plugged": "{icon}",
+                    "format-full": "{icon}", "tooltip-format": "{capacity}%  {timeTo}"}
+            cfg["battery"] = {**cfg["battery"], **icon}
+        if "pulseaudio" in cfg:
+            cfg["pulseaudio"] = {**cfg["pulseaudio"], "format": "{icon}", "format-bluetooth": "{icon}",
+                                 "tooltip-format": "{desc}  {volume}%"}
+        if "network" in cfg:
+            cfg["network"] = {**cfg["network"], "format-ethernet": "󰊗", "format-disconnected": ""}
+        if "custom/prayer" in cfg:                         # only the mosque icon; the schedule is in the tooltip
+            pr = dict(cfg["custom/prayer"])
+            if "--compact" not in str(pr.get("exec", "")):
+                pr["exec"] = f"{pr.get('exec', '')} --compact".strip()
+            pr["tooltip"] = True
+            cfg["custom/prayer"] = pr
+    if "custom/swaync" in cfg:                             # the connected bar: the notification button is a "menu" icon
+        col = read_colors()
+        menu = "󰍜"                                         # three lines
+        dim = lambda t: f"<span foreground='{col['outline']}'>{t}</span>"
+        dot = lambda c: f"<span foreground='{c}'><sup>●</sup></span>"
+        # keys = the states swaync-client -swb reports; a dot says "there are notifications", dim = do not disturb
+        icons = {"none": menu, "notification": menu + dot(col["primary"]),
+                 "dnd-none": dim(menu), "dnd-notification": dim(menu) + dot(col["outline"]),
+                 "inhibited-none": menu, "inhibited-notification": menu + dot(col["primary"]),
+                 "dnd-inhibited-none": dim(menu), "dnd-inhibited-notification": dim(menu) + dot(col["outline"])}
+        cfg["custom/swaync"] = {**cfg["custom/swaync"], "format": "{icon}", "format-icons": icons}
+    if vertical:                                           # custom modules were seen hugging the left edge of a vertical bar
+        for name in ("custom/prayer", "custom/swaync"):
+            if name in cfg:
+                cfg[name] = {**cfg[name], "align": 0.5, "justify": "center"}
+
+    ignore = []
+    for a in apps:
+        for c in a["classes"]:
+            ignore += [c, c.lower(), c.capitalize()]
+    ignore += [c.strip() for c in s["ignore"].split(",") if c.strip()]
+    cfg["wlr/taskbar"] = {
+        "format": "{icon}", "icon-size": int(size * 0.89), "all-outputs": True, "tooltip-format": "{title}",
+        "on-click": "activate", "on-click-middle": "close", "on-click-right": "close",
+        "ignore-list": list(dict.fromkeys(ignore)),
+    }
+    for a in apps:
+        cfg[f"image#unified-{a['id']}"] = {
+            "exec": f"cat {shlex.quote(out_file(a['id']))}" if fast else f"{SELF} icon {a['id']}",
+            "size": size, "interval": 1 if fast else 2, "tooltip": True,
+            "on-click": f"{SELF} launch {a['id']}",
+            "on-click-middle": f"{SELF} launch --new {a['id']}",
+            "on-click-right": f"{SELF} launch --close {a['id']}",
+        }
+    if mode == "instant":
+        cfg["start_hidden"] = True
+        cfg["on-sigusr1"] = "show"
+        cfg["on-sigusr2"] = "hide"
+
+    os.makedirs(os.path.dirname(UNI_JSON), exist_ok=True)
+    for path, write in ((UNI_JSON, lambda f: (f.write("// generated by ~/scripts/dock.py from config.jsonc + dock-apps.conf"
+                                                      " - do not edit, it is rewritten\n"),
+                                              json.dump(cfg, f, indent=2, ensure_ascii=False), f.write("\n"))),
+                        (UNI_CSS, lambda f: f.write(unified_css(shape, pos, size)))):
+        tmp = path + f".tmp{os.getpid()}"
+        with open(tmp, "w", encoding="utf-8") as f:
+            write(f)
+        os.replace(tmp, path)
+    if fast:
+        refresh_icons(apps)
+
+
+def unified_css(shape, pos, size):
+    """The style of the unified bar for one shape (capsule / cube) and position. Same color tokens as every other
+    piece (colors-waybar.css), so dark / light mode and the blur switch apply to it as well."""
+    v = pos in ("left", "right")
+    cap = shape == "capsule"
+    edge = {"top": "border-bottom", "bottom": "border-top", "left": "border-right", "right": "border-left"}[pos]
+    frame = "border: 1px solid @outline;" if cap else f"{edge}: 1px solid @outline;"
+    r_bar, r_mod, r_tile = ("16px", "12px", "10px") if cap else ("0px", "0px", "0px")
+    r_dot = "50px" if cap else "0px"
+    mod_pad, mod_mar = ("8px 0", "1px 0") if v else ("0 10px", "0 1px")
+    tile_pad, tile_mar = ("5px 3px", "1px 0") if v else ("3px 5px", "0 1px")
+    bar_pad = "6px 0" if v else "0 8px"
+    # Workspaces: a small track holding small dots; the active one is a longer pill. GTK stretches a button to the whole
+    # height of its container, and min-height is only a lower limit, so the size is made by MARGINS computed from the
+    # bar's thickness: (thickness - 2 px of frame - track) / 2 around the track, (track - dot) / 2 around each dot.
+    dot, long_, hover_ = 8, 24, 13
+    track = dot + 14
+    thick = size + 18
+    t_m = max((thick - 2 - track) // 2, 0)          # space between the bar's edge and the track
+    d_m = (track - dot) // 2                       # space between the track and a dot
+    if v:
+        ws_pad, ws_mar = f"6px 0", f"6px {t_m}px"
+        btn_mar = f"3px {d_m}px"
+        btn_size = f"min-width: {dot}px; min-height: {dot}px;"
+        grow, hover_grow = f"min-height: {long_}px;", f"min-height: {hover_}px;"
+    else:
+        ws_pad, ws_mar = f"0 6px", f"{t_m}px 6px"
+        btn_mar = f"{d_m}px 3px"
+        btn_size = f"min-width: {dot}px; min-height: {dot}px;"
+        grow, hover_grow = f"min-width: {long_}px;", f"min-width: {hover_}px;"
+    r_track = "999px" if cap else "0px"
+    grad = ("linear-gradient(to bottom, transparent 38%, @primary 38%, @primary 62%, transparent 62%)" if v else
+            "linear-gradient(to right, transparent 38%, @primary 38%, @primary 62%, transparent 62%)")
+    grad_size, grad_pos = ("3px 100%", "left center") if v else ("100% 3px", "center bottom")
+    W = "window#waybar.unified"
+    flat = ", ".join(f"{W} #{i}" for i in ("custom-prayer", "tray", "battery", "pulseaudio", "network", "clock",
+                                          "custom-swaync"))
+    tiles = f"{W} #image,\n{W} #taskbar button"
+    inner = thick - 2                                        # width of the bar's inside (frame removed)
+    centered = (f"/* vertical bar: let the label of these two modules span the whole width of the bar, so that the icon\n"
+                f"   is centred whatever its alignment (it was seen hugging the left edge) */\n"
+                f"{W} #custom-prayer,\n{W} #custom-prayer label,\n{W} #custom-swaync,\n{W} #custom-swaync label {{\n"
+                f"    min-width: {inner}px;\n    padding-left: 0;\n    padding-right: 0;\n}}") if v else ""
+    flat_hover = ",\n".join(f"{W} #{i}:hover" for i in ("custom-prayer", "battery", "pulseaudio", "network", "clock",
+                                                       "custom-swaync"))
+    return f"""/* generated by dock.py - unified bar, {shape} look, position {pos}. Do not edit: it is rewritten */
+@import "{WAL}/colors-waybar.css";
+
+* {{
+    border: none;
+    border-radius: 0px;
+    font-family: "Adwaita Sans", "JetBrainsMono Nerd Font Propo", sans-serif;
+    font-weight: bold;
+    transition: all 0.2s cubic-bezier(0.4, 0.0, 0.2, 1);
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+}}
+
+/* the whole bar is ONE surface: solid, or tinted glass when blur is on */
+{W} {{
+    background-color: @ui-panel;
+    {frame}
+    border-radius: {r_bar};
+    padding: {bar_pad};
+    color: @on-surface;
+}}
+
+tooltip {{
+    background: @background;
+    border: 1px solid @outline-variant;
+    border-radius: {"12px" if cap else "0px"};
+}}
+
+tooltip label {{
+    color: @foreground;
+    padding: 6px;
+}}
+
+/* modules are flat: no pill of their own, they sit on the bar */
+{flat} {{
+    background-color: transparent;
+    color: @on-surface;
+    padding: {mod_pad};
+    margin: {mod_mar};
+    border-radius: {r_mod};
+}}
+
+/* workspaces: a quiet track with dots (round in the capsule look, square in the cube look); the active one grows
+   into a pill. Dots use @outline (>= 3:1 on the track), the active one @primary; the SHAPE tells them apart too. */
+{centered}
+
+{W} #workspaces {{
+    background-color: @ui-card;
+    border-radius: {r_track};
+    padding: {ws_pad};
+    margin: {ws_mar};
+}}
+
+{W} #workspaces button {{
+    padding: 0;
+    margin: {btn_mar};
+    {btn_size}
+    border-radius: {r_dot};
+    color: transparent;
+    background-color: @outline;
+}}
+
+/* order matters (same specificity): hover < urgent < active */
+{W} #workspaces button:hover {{
+    background-color: @on-surface-variant;
+    {hover_grow}
+}}
+
+{W} #workspaces button.urgent {{
+    background-color: @error;
+}}
+
+{W} #workspaces button.active {{
+    background-color: @primary;
+    {grow}
+}}
+
+{flat_hover} {{
+    background-color: @ui-card-hover;
+}}
+
+/* the notification button is a three-line "menu" icon; it lights up when there are notifications, dims in do-not-disturb */
+{W} #custom-swaync {{
+    font-size: 1.25em;
+}}
+
+{W} #custom-swaync.notification {{
+    color: @primary;
+}}
+
+{W} #custom-swaync.dnd-none,
+{W} #custom-swaync.dnd-notification,
+{W} #custom-swaync.inhibited-none,
+{W} #custom-swaync.inhibited-notification {{
+    color: @outline;
+}}
+
+/* the mosque icon is accented while the adhan is fresh (see prayer_times.py) */
+{W} #custom-prayer.adhan {{
+    color: @primary;
+}}
+
+{W} #battery.charging,
+{W} #battery.plugged {{
+    color: @success;
+}}
+
+{W} #battery.warning:not(.charging) {{
+    color: @warning;
+}}
+
+{W} #battery.critical:not(.charging) {{
+    color: @error;
+}}
+
+/* the dock part: one tile per app (pinned = image modules, running = taskbar buttons) */
+{tiles} {{
+    background-color: transparent;
+    border-radius: {r_tile};
+    padding: {tile_pad};
+    margin: {tile_mar};
+}}
+
+{W} #image:hover,
+{W} #taskbar button:hover {{
+    background-color: @ui-card-hover;
+}}
+
+{W} #image:active,
+{W} #taskbar button:active {{
+    background-color: @ui-card;
+}}
+
+/* running apps that are not pinned: a short bar in the accent color (pinned apps draw it inside their icon) */
+{W} #taskbar button {{
+    background-image: {grad};
+    background-size: {grad_size};
+    background-repeat: no-repeat;
+    background-position: {grad_pos};
+}}
+
+{W} #taskbar button.active {{
+    background-color: @ui-card;
+}}
+
+{W} #taskbar button.urgent {{
+    background-color: @error;
+}}
+"""
+
+
 def clients():
     override = os.environ.get("DOCK_CLIENTS_JSON")
     if override:
@@ -477,24 +887,68 @@ def render(app, base, running, col):
     return out
 
 
+def icon_info(app, col):
+    """-> (icon file, tooltip) for a pinned app, as it looks right now (running or not)."""
+    running = bool(windows_of(app))
+    path = render(app, resolve_icon(app), running, col)
+    return path, app["label"] + ("  (running)" if running else "")
+
+
 def icon(app_id):
     _, app = find_app(app_id)
-    col = read_colors()
-    running = bool(windows_of(app))
     try:
-        path = render(app, resolve_icon(app), running, col)
+        path, tip = icon_info(app, read_colors())
     except Exception as e:                                 # never leave Waybar with a traceback
         print(f"dock icon {app_id}: {e}", file=sys.stderr)
         return
     print(path)
-    print(app["label"] + ("  (running)" if running else ""))
+    print(tip)
+
+
+def out_file(app_id):
+    return os.path.join(CACHE, f"out-{app_id}.txt")
+
+
+def refresh_icons(apps=None):
+    """slide style: write what every icon module will show ("path\ntooltip") to out-<id>.txt, only when it changed."""
+    if apps is None:
+        apps = parse_conf()[1]
+    col = read_colors()
+    os.makedirs(CACHE, exist_ok=True)
+    for a in apps:
+        try:
+            path, tip = icon_info(a, col)
+        except Exception as e:
+            print(f"dock icon {a['id']}: {e}", file=sys.stderr)
+            continue
+        text = f"{path}\n{tip}\n"
+        f = out_file(a["id"])
+        try:
+            with open(f, encoding="utf-8") as fh:
+                if fh.read() == text:
+                    continue
+        except OSError:
+            pass
+        tmp = f + f".tmp{os.getpid()}"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp, f)
 
 
 # ----------------------------------------------------------------------------------------------
 # auto-hide
 # ----------------------------------------------------------------------------------------------
+def target():
+    """What auto-hide acts on: the dock (split layout) or the whole unified bar."""
+    if layout() == "unified":
+        return {"name": "unified", "json": UNI_JSON, "css": UNI_CSS}
+    return {"name": "dock", "json": OUT_JSON, "css": os.path.join(os.path.dirname(OUT_JSON), "dock-style.css")}
+
+
 def dock_pids():
-    """Process ids of the dock's Waybar (the one started with dock.jsonc); killed-but-not-reaped ones are skipped."""
+    """Process ids of the Waybar that auto-hide acts on (started with dock.jsonc / unified.jsonc); killed-but-not-
+    reaped ones are skipped."""
+    needle = os.path.basename(target()["json"]).encode()
     out = []
     for d in os.listdir("/proc"):
         if not d.isdigit():
@@ -507,7 +961,7 @@ def dock_pids():
             if comm != "waybar" or state == "Z":
                 continue
             with open(f"/proc/{d}/cmdline", "rb") as f:
-                if b"dock.jsonc" in f.read():
+                if needle in f.read():
                     out.append(int(d))
         except (OSError, ValueError):
             continue
@@ -530,8 +984,9 @@ def dock_start():
     """slide style: start the dock's Waybar (the layer is mapped -> Hyprland slides it in)."""
     if live_dock_pids():
         return
+    t = target()
     try:
-        subprocess.Popen(["waybar", "-c", OUT_JSON, "-s", os.path.join(os.path.dirname(OUT_JSON), "dock-style.css")],
+        subprocess.Popen(["waybar", "-c", t["json"], "-s", t["css"]],
                          start_new_session=True, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError as e:
@@ -593,9 +1048,19 @@ def logical_monitors(path):
     return out
 
 
+def watch_zone():
+    """-> (edge, half-length of the reveal zone along the edge or None = whole edge, depth of the stay zone)."""
+    s, apps = parse_conf()
+    if target()["name"] == "unified":
+        thick, m = unified_geometry(s, current_shape())
+        return position(), None, thick + m + 10
+    width, height, margin = geometry(s, apps)
+    return "bottom", width / 2 + 60, height + margin + 10
+
+
 def autohide():
     s, apps = parse_conf()
-    width, height, margin = geometry(s, apps)
+    edge, half, depth = watch_zone()
     style = autohide_mode()
     if style == "off":
         print("dock autohide: auto-hide is switched off", file=sys.stderr)
@@ -605,7 +1070,11 @@ def autohide():
     reveal_delay = 0.12
 
     def reveal():
-        dock_start() if slide else tell_dock(True)
+        if slide:
+            refresh_icons(apps)                             # ready before the dock exists -> all icons in its first frame
+            dock_start()
+        else:
+            tell_dock(True)
 
     def conceal():
         dock_stop() if slide else tell_dock(False)
@@ -637,7 +1106,6 @@ def autohide():
 
     shown, since_in, since_out, last_tell, failures = False, None, None, 0.0, 0
     mons, mons_t = [], 0.0
-    half = width / 2 + 60                                   # reveal / stay zone: a bit wider than the dock
     while True:
         now = time.time()
         try:
@@ -656,9 +1124,15 @@ def autohide():
         in_trigger = in_dock = False
         for left, top, w, h in mons:
             if left <= x < left + w and top <= y < top + h:
-                bottom, cx = top + h, left + w / 2
-                in_trigger = y >= bottom - 2 and abs(x - cx) <= half
-                in_dock = y >= bottom - (height + margin + 10) and abs(x - cx) <= half + 20
+                right, bottom = left + w, top + h
+                if edge in ("bottom", "top"):
+                    dist = (bottom - y) if edge == "bottom" else (y - top)       # distance from the bar's screen edge
+                    along = abs(x - (left + w / 2))
+                else:
+                    dist = (x - left) if edge == "left" else (right - x)
+                    along = abs(y - (top + h / 2))
+                in_trigger = dist <= 2 and (half is None or along <= half)
+                in_dock = dist <= depth and (half is None or along <= half + 20)
                 break
         if not shown:
             if in_trigger:
@@ -694,6 +1168,12 @@ def main(argv):
         print("on" if autohide_enabled() else "off")
     elif len(argv) >= 2 and argv[1] == "autohide-mode":
         print(autohide_mode())
+    elif len(argv) >= 2 and argv[1] == "gen-unified":
+        gen_unified()
+    elif len(argv) >= 2 and argv[1] == "layout":
+        print(layout())
+    elif len(argv) >= 2 and argv[1] == "position":
+        print(position())
     elif len(argv) >= 3 and argv[1] == "launch":
         mode = "new" if argv[2] == "--new" else "close" if argv[2] == "--close" else "focus"
         launch(argv[-1], mode)

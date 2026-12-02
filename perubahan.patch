@@ -1,19 +1,21 @@
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/.gitignore dotfiles-baru1.2/.gitignore
 --- /tmp/orig/dotfiles-baru1.2/.gitignore	2026-11-27 21:17:30.000000000 +0000
-+++ dotfiles-baru1.2/.gitignore	2026-11-29 18:51:41.150926091 +0000
-@@ -5,6 +5,9 @@
++++ dotfiles-baru1.2/.gitignore	2026-12-01 23:04:40.102150567 +0000
+@@ -5,6 +5,11 @@
  config/hypr/theme.lua
  config/hypr/hyprlock-shape.conf
  config/hypr/local.lua
 +config/hypr/blur.lua
 +config/waybar/dock-style.css
 +config/waybar/dock.jsonc
++config/waybar/unified.jsonc
++config/waybar/unified-style.css
  
  # --- junk ---
  __pycache__/
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/README.md dotfiles-baru1.2/README.md
 --- /tmp/orig/dotfiles-baru1.2/README.md	2026-11-26 17:13:04.000000000 +0000
-+++ dotfiles-baru1.2/README.md	2026-11-30 22:38:03.501395130 +0000
++++ dotfiles-baru1.2/README.md	2026-12-02 11:11:27.866120098 +0000
 @@ -14,7 +14,7 @@
  | Part | What it does |
  |---|---|
@@ -23,7 +25,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/README.md dotfiles-baru1.2/R
  | **SwayNC** | notification center with volume/brightness sliders, toggles, music card, *Clear All* |
  | **Rofi** | app launcher, power menu, Wi-Fi / Bluetooth / audio menus, wallpaper picker (supports GIFs), status popup (clock, battery, CPU, RAM and a music player with cover art) |
  | **hyprlock** | lock screen that uses your current wallpaper |
-@@ -80,7 +80,10 @@
+@@ -80,7 +80,12 @@
  | `SUPER + A` | notification center |
  | `SUPER + W` | wallpaper picker |
  | `SUPER + SHIFT + W` | **switch theme: cube / capsule** |
@@ -31,11 +33,13 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/README.md dotfiles-baru1.2/R
 +| `SUPER + SHIFT + C` | **colors menu: dark / light mode, blur** |
 +| `SUPER + SHIFT + B` | **blur (glass) on / off** for Waybar, the dock, SwayNC and Rofi |
 +| `SUPER + SHIFT + D` | **bar / dock: switch each on or off, and dock auto-hide** |
-+| `SUPER + ALT + D` | **dock auto-hide on / off** |
++| `SUPER + ALT + D` | **auto-hide on / off** (the dock, or the whole bar in the unified layout) |
++| `SUPER + ALT + L` | **layout: split (bar + dock) <-> one connected bar** |
++| `SUPER + ALT + P` | **position of the connected bar: top -> right -> bottom -> left** |
  | `SUPER + M` | power menu |
  | `SUPER + SHIFT + S` | screenshot of a region |
  | `SUPER + S` | scratchpad workspace |
-@@ -105,14 +108,37 @@
+@@ -105,14 +110,52 @@
  | Rebuild by hand | `~/scripts/colors-apply.sh [--mode dark\|light\|toggle] [--image FILE]` |
  | See the main colors | `python3 ~/scripts/colorgen.py --image FILE --mode dark --out /tmp/test --print` |
  
@@ -47,6 +51,21 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/README.md dotfiles-baru1.2/R
 +
  The color menu is meant to hold every color feature: to add one, add a line (`"label|command"`) to the `ENTRIES` list in `config/rofi/launchers/colors.sh`.
  
++## Dock and the connected bar
++
++Two layouts (`SUPER + ALT + L`, or the *Layout* line of the `SUPER + SHIFT + D` menu, or `~/scripts/panels.sh layout split|unified|toggle`):
++
++* **split** (default): your top bar, and, separately, the dock.
++* **unified**: ONE connected bar, like the Windows 11 taskbar. Your bar's modules sit at the two ends (workspaces and prayer times left; tray, battery, volume, network, clock and notifications right), the dock (pinned and running apps) sits in the middle, and nothing floats as a separate pill. It is generated from `config.jsonc` (so your module settings stay yours) and `dock-apps.conf` (the apps). It follows the cube / capsule theme, dark / light mode and the blur switch like everything else.
++
++The unified bar can sit on any edge: `~/scripts/panels.sh position top|bottom|left|right|next` (`SUPER + ALT + P`). On the **left / right** it is a vertical bar and the modules switch to short formats (clock `19 / 20`, icons only for battery and volume, and the prayer times become just the mosque icon: hover it for the whole day's schedule). Its auto-hide (`SUPER + ALT + D`, off by default for the unified bar; `@unified-autohide` in `dock-apps.conf`) slides it in from whichever edge it sits on: put the mouse on that edge, anywhere along it. Size: `@unified-size`.
++
++In the unified bar the notification button is a three-line "menu" icon (a small dot appears when there are notifications, it is dimmed in do-not-disturb); click it for the control center as before.
++
++**Prayer tooltip** (every layout): the whole day, with each prayer marked as *passed* (dimmed, with a check), *in progress* (highlighted, with how long ago the adhan was) or *next* (with a countdown); after Isya the next one is tomorrow's Subuh. `scripts/prayer_times.py --compact` prints only the icon; the colors come from the wallpaper palette.
++
++Switching layout stops both panels and starts the new ones; your bar on / off and dock on / off choices are kept.
++
 +## Dock
 +
 +A macOS-style dock at the bottom of the screen. It is a second `waybar` process with its own config, so it can be switched on or off without touching the top bar.
@@ -57,7 +76,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/README.md dotfiles-baru1.2/R
 +| Auto-hide | `SUPER + ALT + D`, the menu, or `~/scripts/panels.sh autohide on\|off\|toggle`. **On:** the dock is hidden and **slides up** when the mouse touches the bottom edge (middle of the screen), and **slides down** shortly after the mouse leaves; it floats over windows and takes no screen space. **Off:** always visible. Remembered; default is the `@autohide` line of `dock-apps.conf` |
 +| Pinned apps | `~/.config/waybar/dock-apps.conf` (one line per app, explained inside), then `~/scripts/panels.sh restart dock` |
 +| Click / middle click / right click | focus or start the app / always start a new window / close the app's windows |
-+| Auto-hide style | `@autohide-style slide` (default) or `instant` in `dock-apps.conf`. *slide*: a small watcher starts the dock's Waybar when the mouse touches the bottom edge and stops it when the mouse leaves; Hyprland animates that (`hl.layer_rule` for the namespace `dock` in `hyprland.lua`, speed/curve = your `layersIn` / `layersOut` lines), so it takes a moment (Waybar's start-up) to appear. *instant*: it appears at once, without animation |
++| Auto-hide style | `@autohide-style slide` (default) or `instant` in `dock-apps.conf`. *slide*: a small watcher starts the dock's Waybar when the mouse touches the bottom edge and stops it when the mouse leaves; Hyprland animates that (`hl.layer_rule` for the namespace `dock` in `hyprland.lua`, speed/curve = your `layersIn` / `layersOut` lines), so it takes a moment (Waybar's start-up) to appear. The watcher prepares the icons before it starts the dock (`~/.cache/dock/out-<id>.txt`), so the dock slides in complete instead of filling in icon by icon. *instant*: it appears at once, without animation |
 +| Running apps that are not pinned | shown after the pinned ones; the bar under an icon means the app is running |
 +| Look | follows the cube / capsule theme (`dock-cube.css`, `dock-capsule.css`), dark / light mode and the blur switch |
 +
@@ -73,7 +92,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/README.md dotfiles-baru1.2/R
  * **Keybindings:** `config/hypr/hyprland.lua`.
  
  ## Troubleshooting
-@@ -124,6 +150,8 @@
+@@ -124,6 +167,8 @@
  | Wi-Fi/Bluetooth menus do nothing | `sudo systemctl enable --now NetworkManager bluetooth` |
  | Wallpaper does not come back after login | check that `awww` is installed and `~/scripts/restore-wallpaper.sh` is executable |
  | Hyprland shows a config error bar | `hyprctl configerrors`; the config needs a Hyprland version with Lua support (0.55+) |
@@ -84,7 +103,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/README.md dotfiles-baru1.2/R
  ## For the repository owner: keeping the repo in sync
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/hypr/hyprland.lua dotfiles-baru1.2/config/hypr/hyprland.lua
 --- /tmp/orig/dotfiles-baru1.2/config/hypr/hyprland.lua	2026-11-26 12:20:10.000000000 +0000
-+++ dotfiles-baru1.2/config/hypr/hyprland.lua	2026-11-30 22:36:17.318292061 +0000
++++ dotfiles-baru1.2/config/hypr/hyprland.lua	2026-12-01 23:04:40.099937286 +0000
 @@ -30,8 +30,9 @@
      hl.exec_cmd("awww-daemon")
      hl.exec_cmd("~/scripts/restore-wallpaper.sh")
@@ -120,14 +139,16 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/hypr/hyprland.lua dot
  ---- WINDOW RULES ----
  -------------------------
  -- Ignore an app's own "maximize me" request. This rule is part of Hyprland's default Lua config;
-@@ -104,7 +121,10 @@
+@@ -104,7 +121,12 @@
  hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("pkill -x rofi || ~/.config/rofi/launchers/launcher.sh"))
  hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("hyprshot -m region -o"))
  hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("~/scripts/waybar.sh"))
 -hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("~/.config/rofi/launchers/colors.sh"))   -- colors menu: dark / light mode
 +hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("~/.config/rofi/launchers/colors.sh"))   -- colors menu: dark / light mode, blur
 +hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd("~/scripts/panels.sh menu"))              -- bar / dock: switch each on or off
-+hl.bind("SUPER + ALT + D",   hl.dsp.exec_cmd("~/scripts/panels.sh autohide toggle"))   -- dock auto-hide on / off
++hl.bind("SUPER + ALT + D",   hl.dsp.exec_cmd("~/scripts/panels.sh autohide toggle"))   -- dock / bar auto-hide on / off
++hl.bind("SUPER + ALT + L",   hl.dsp.exec_cmd("~/scripts/panels.sh layout toggle"))     -- split (bar + dock) <-> one connected bar
++hl.bind("SUPER + ALT + P",   hl.dsp.exec_cmd("~/scripts/panels.sh position next"))     -- unified bar: top -> right -> bottom -> left
 +hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd("~/scripts/blur.sh toggle"))              -- blur (glass) on / off for Waybar, SwayNC, Rofi
  
  -- Move focus (mainMod + arrow keys)
@@ -817,7 +838,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/rofi/styles/power-men
  /* shape switch (cube/capsule) - harus paling bawah */
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/rofi/styles/theme-switcher.rasi dotfiles-baru1.2/config/rofi/styles/theme-switcher.rasi
 --- /tmp/orig/dotfiles-baru1.2/config/rofi/styles/theme-switcher.rasi	2026-11-26 05:29:12.000000000 +0000
-+++ dotfiles-baru1.2/config/rofi/styles/theme-switcher.rasi	2026-11-30 00:20:06.542297677 +0000
++++ dotfiles-baru1.2/config/rofi/styles/theme-switcher.rasi	2026-12-01 23:04:40.101747402 +0000
 @@ -13,7 +13,7 @@
  }
  
@@ -832,7 +853,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/rofi/styles/theme-swi
  listview {
      background-color: transparent;
 -    lines:            3;
-+    lines:            4;
++    lines:            5;
      columns:          1;
      fixed-height:     false;
      scrollbar:        false;
@@ -1146,8 +1167,8 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/config.jsonc d
      
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/dock-apps.conf dotfiles-baru1.2/config/waybar/dock-apps.conf
 --- /tmp/orig/dotfiles-baru1.2/config/waybar/dock-apps.conf	1970-01-01 00:00:00.000000000 +0000
-+++ dotfiles-baru1.2/config/waybar/dock-apps.conf	2026-11-30 22:36:17.317860623 +0000
-@@ -0,0 +1,51 @@
++++ dotfiles-baru1.2/config/waybar/dock-apps.conf	2026-12-01 23:04:40.099489215 +0000
+@@ -0,0 +1,61 @@
 +# =====================================================================
 +# dock-apps.conf - the apps pinned in the dock (Waybar "dock"; SUPER + SHIFT + D switches it on / off / auto-hide)
 +#
@@ -1170,6 +1191,12 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/dock-apps.conf
 +# Not sure what class an app has? Open it, then run:   hyprctl clients | grep -i "class"
 +#
 +# Settings (optional):
++#   @layout split       split   = the top bar (config.jsonc) and, separately, this dock at the bottom
++#                       unified = ONE connected bar like the Windows 11 taskbar: your bar's modules at the two ends and
++#                                 these apps in the middle. Default only: SUPER + SHIFT + D switches it, remembered.
++#   @position bottom    where the unified bar sits: top, bottom, left or right (left / right = a vertical bar)
++#   @unified-size 28    icon size of the unified bar (the bar is this + 18 px thick)
++#   @unified-autohide off   auto-hide of the unified bar (same style / delay as below; a taskbar is normally always shown)
 +#   @size 38            icon size in px (34 = small, 38 = normal, 46 = large)
 +#   @autohide on        on = the dock hides and appears when the mouse touches the bottom edge of the screen
 +#                       (it then floats over windows instead of reserving space); off = always visible.
@@ -1183,6 +1210,10 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/dock-apps.conf
 +#   @running-slots 6    room kept in the dock for running apps that are not pinned
 +#   @ignore a,b         window classes that never show up in the running-apps part
 +# =====================================================================
++@layout split
++@position bottom
++@unified-size 28
++@unified-autohide off
 +@size 38
 +@autohide on
 +@autohide-style slide
@@ -1564,7 +1595,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/defaults/wal-cache/colors-wa
  @define-color cursor #c8bfff;
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/install.sh dotfiles-baru1.2/install.sh
 --- /tmp/orig/dotfiles-baru1.2/install.sh	2026-11-26 12:20:10.000000000 +0000
-+++ dotfiles-baru1.2/install.sh	2026-11-30 00:20:06.541694626 +0000
++++ dotfiles-baru1.2/install.sh	2026-12-02 05:50:00.083517812 +0000
 @@ -280,11 +280,12 @@
      run ln -sfn "$1" "$2"
  }
@@ -1588,11 +1619,12 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/install.sh dotfiles-baru1.2/
      command -v swaync-client > /dev/null && pgrep -x swaync > /dev/null && { swaync-client -R > /dev/null 2>&1; swaync-client -rs > /dev/null 2>&1; }
      pgrep -x kitty > /dev/null && pkill -USR1 -x kitty
  fi
-@@ -435,6 +436,7 @@
+@@ -435,6 +436,8 @@
    * log in and choose "Hyprland" (login manager), or type \`Hyprland\` on the TTY
    * your wallpaper and colors are already set; add your own images to ~/walls and press SUPER + W to change the wallpaper
    * SUPER + SHIFT + W switches between the cube and capsule looks
 +  * SUPER + SHIFT + D switches the bar and the dock on / off (each on its own), SUPER + SHIFT + B the blur
++  * SUPER + ALT + L: one connected bar (dock in the middle) <-> separate bar + dock, SUPER + ALT + P moves it (top / right / bottom / left)
    * monitor layout: ~/.config/hypr/local.lua (samples in local.lua.example)
    Keybindings and customisation: see README.md
  EOF
@@ -1828,7 +1860,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/colorgen.py dotfiles
  
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/colors-apply.sh dotfiles-baru1.2/scripts/colors-apply.sh
 --- /tmp/orig/dotfiles-baru1.2/scripts/colors-apply.sh	2026-11-26 12:20:00.000000000 +0000
-+++ dotfiles-baru1.2/scripts/colors-apply.sh	2026-11-30 22:36:17.318655858 +0000
++++ dotfiles-baru1.2/scripts/colors-apply.sh	2026-12-01 23:04:40.100647211 +0000
 @@ -1,28 +1,40 @@
  #!/usr/bin/env bash
  # colors-apply.sh - (re)build the color scheme from the wallpaper and reload what is running.
@@ -1890,7 +1922,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/colors-apply.sh dotf
  [ -n "$IMG" ] || IMG=$(head -n1 "$CUR_FILE" 2> /dev/null)
  if [ -z "$IMG" ] || [ ! -f "$IMG" ]; then
      echo "colors-apply: no wallpaper image found (choose one with SUPER + W first)" >&2
-@@ -44,20 +64,58 @@
+@@ -44,20 +64,59 @@
  
  mkdir -p "$OUT"
  done_ok=0
@@ -1919,8 +1951,9 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/colors-apply.sh dotf
 +
 +-- ignore_alpha: pixels at or below this opacity are not blurred, so only the translucent pills / panels / cards
 +-- are blurred and the empty (fully transparent) space around them is left alone.
-+-- "dock" is the dock's namespace: Waybar uses the config "name" of an instance as its layer namespace.
-+for _, ns in ipairs({ "waybar", "dock", "swaync-control-center", "swaync-notification-window", "rofi" }) do
++-- "dock" / "unified" are the namespaces of the dock and of the connected bar: Waybar uses the config "name" of an
++-- instance as its layer namespace.
++for _, ns in ipairs({ "waybar", "dock", "unified", "swaync-control-center", "swaync-notification-window", "rofi" }) do
 +    hl.layer_rule({
 +        name         = "dotfiles-blur-" .. ns,
 +        match        = { namespace = ns },
@@ -1954,8 +1987,8 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/colors-apply.sh dotf
  exit 0
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-baru1.2/scripts/dock.py
 --- /tmp/orig/dotfiles-baru1.2/scripts/dock.py	1970-01-01 00:00:00.000000000 +0000
-+++ dotfiles-baru1.2/scripts/dock.py	2026-11-30 22:35:40.859983185 +0000
-@@ -0,0 +1,707 @@
++++ dotfiles-baru1.2/scripts/dock.py	2026-12-02 22:25:19.749965912 +0000
+@@ -0,0 +1,1187 @@
 +#!/usr/bin/env python3
 +"""dock.py - the macOS-style dock, built on a SECOND Waybar instance.
 +
@@ -1968,11 +2001,20 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +                                bottom edge, hide it again when the mouse leaves; see "auto-hide" below
 +    dock.py autohide-state      print "on" or "off"
 +    dock.py autohide-mode       print "off", "slide" or "instant"
++    dock.py gen-unified         write unified.jsonc + unified-style.css (the "unified" layout, see below)
++    dock.py layout | position   print the current layout ("split" / "unified") / position (top bottom left right)
 +
 +The pinned apps are listed in dock-apps.conf (see that file). Pinned apps are Waybar `image` modules whose icon
 +is made here: the app icon on a transparent canvas plus, when the app is running, a small indicator bar in the
 +primary color of the current wallpaper palette. Apps that are running but NOT pinned appear through Waybar's
 +`wlr/taskbar` module. Colors of the dock itself come from dock-capsule.css / dock-cube.css (same tokens as the bar).
++
++LAYOUTS (`panels.sh layout`, `@layout` in dock-apps.conf):
++  split    the top bar (config.jsonc) and, separately, the dock at the bottom edge.
++  unified  ONE connected bar, like the Windows 11 taskbar: the bar's left and right modules at the two ends, the
++           dock (pinned + running apps) in the middle. Its position is top, bottom, left or right (`panels.sh
++           position`); on the left / right it is a vertical bar and the modules switch to short formats.
++           It is generated from config.jsonc (your modules and their settings) + dock-apps.conf (the apps).
 +
 +AUTO-HIDE has two styles (`@autohide-style` in dock-apps.conf):
 +  slide    (default) the watcher STARTS the dock's Waybar when the mouse touches the bottom edge and STOPS it when
@@ -1982,6 +2024,11 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +           Hyprland cannot animate.)
 +  instant  the dock is started hidden (Waybar `start_hidden`) and told by signals: SIGUSR1 = show, SIGUSR2 = hide.
 +           No animation, but it appears without any start-up delay.
++In the slide style the icons must be ready in the dock's FIRST frame: Waybar runs every image module's `exec` one
++after another on its main thread, so five `python dock.py icon` calls (~60 ms each) made the icons pop in one by one.
++Instead the watcher (already running, Pillow already loaded) prepares one small file per app BEFORE it starts the
++dock (~/.cache/dock/out-<id>.txt: icon path + tooltip) and keeps them up to date while the dock is shown; the
++modules just `cat` them (a few ms each).
 +The mouse position comes straight from Hyprland's IPC socket (no process is spawned while watching).
 +With auto-hide the dock does not reserve screen space; it floats over the windows while it is shown.
 +The on/off choice is kept in ~/.cache/dock-autohide (switch it with `panels.sh autohide toggle`); the default is
@@ -1989,7 +2036,8 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +
 +Needs: python-pillow (already needed by colorgen.py). For SVG icons: rsvg-convert or ImageMagick.
 +Environment overrides (for testing): DOCK_CONF, DOCK_OUT, DOCK_CACHE, DOCK_WAL, DOCK_CLIENTS_JSON,
-+DOCK_ICON_ROOTS, DOCK_APP_DIRS, DOCK_ICON_THEME, DOCK_HYPR_SOCK, DOCK_STATE.
++DOCK_ICON_ROOTS, DOCK_APP_DIRS, DOCK_ICON_THEME, DOCK_HYPR_SOCK, DOCK_STATE, DOCK_UNI_STATE, DOCK_LAYOUT_STATE,
++DOCK_POS_STATE, DOCK_BAR_CONF, DOCK_UNI_OUT, DOCK_UNI_CSS, DOCK_STYLE_LINK.
 +"""
 +import glob
 +import hashlib
@@ -2012,9 +2060,17 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
 +SELF = os.path.abspath(__file__)
 +
-+STATE_FILE = os.environ.get("DOCK_STATE", f"{HOME}/.cache/dock-autohide")
++STATE_FILE = os.environ.get("DOCK_STATE", f"{HOME}/.cache/dock-autohide")           # auto-hide of the dock (split)
++UNI_STATE_FILE = os.environ.get("DOCK_UNI_STATE", f"{HOME}/.cache/bar-autohide")    # auto-hide of the unified bar
++LAYOUT_FILE = os.environ.get("DOCK_LAYOUT_STATE", f"{HOME}/.cache/bar-layout")
++POS_FILE = os.environ.get("DOCK_POS_STATE", f"{HOME}/.cache/bar-position")
++BAR_CONF = os.environ.get("DOCK_BAR_CONF", f"{HOME}/.config/waybar/config.jsonc")
++UNI_JSON = os.environ.get("DOCK_UNI_OUT", f"{HOME}/.config/waybar/unified.jsonc")
++UNI_CSS = os.environ.get("DOCK_UNI_CSS", f"{HOME}/.config/waybar/unified-style.css")
++STYLE_LINK = os.environ.get("DOCK_STYLE_LINK", f"{HOME}/.config/waybar/style.css")  # -> theme1.css (capsule) / theme2.css (cube)
 +DEFAULTS = {"size": "38", "exclusive": "true", "margin": "8", "running-slots": "6", "ignore": "",
-+            "autohide": "on", "autohide-delay": "600", "autohide-style": "slide"}
++            "autohide": "on", "autohide-delay": "600", "autohide-style": "slide",
++            "layout": "split", "position": "bottom", "unified-size": "28", "unified-autohide": "off"}
 +CANVAS_W, CANVAS_H = 128, 144          # 128x128 icon + 16px strip for the running indicator
 +
 +
@@ -2065,27 +2121,58 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +    return str(v).strip().lower() in ("true", "yes", "1", "on")
 +
 +
-+def autohide_enabled():
-+    """The runtime choice (~/.cache/dock-autohide, set by `panels.sh autohide`) wins over the @autohide default."""
++def conf_value(key, default):
 +    try:
-+        with open(STATE_FILE, encoding="utf-8") as f:
-+            return f.read().strip().lower() == "on"
++        return parse_conf()[0].get(key, default)
++    except OSError:
++        return default
++
++
++def read_choice(path, valid, conf_key, default):
++    """A runtime choice kept in a cache file (set by panels.sh) wins over the default in dock-apps.conf."""
++    try:
++        with open(path, encoding="utf-8") as f:
++            v = f.read().strip().lower()
++        if v in valid:
++            return v
 +    except OSError:
 +        pass
++    v = str(conf_value(conf_key, default)).strip().lower()
++    return v if v in valid else default
++
++
++def layout():
++    return read_choice(LAYOUT_FILE, ("split", "unified"), "layout", "split")
++
++
++def position():
++    return read_choice(POS_FILE, ("top", "bottom", "left", "right"), "position", "bottom")
++
++
++def current_shape():
++    """"cube" or "capsule", from where the bar's style.css points (theme2.css = cube)."""
 +    try:
-+        return truthy(parse_conf()[0]["autohide"])
++        return "cube" if os.path.realpath(STYLE_LINK).endswith("theme2.css") else "capsule"
 +    except OSError:
-+        return False
++        return "capsule"
++
++
++def autohide_enabled():
++    """Auto-hide belongs to whatever the layout shows: the dock (split) or the unified bar."""
++    if layout() == "unified":
++        v = read_choice(UNI_STATE_FILE, ("on", "off"), "unified-autohide", "off")
++    else:
++        raw = conf_value("autohide", "on")
++        default = "on" if truthy(raw) else "off"
++        v = read_choice(STATE_FILE, ("on", "off"), "autohide", default)
++    return v == "on"
 +
 +
 +def autohide_mode():
 +    """"off" | "slide" | "instant" (see the docstring)."""
 +    if not autohide_enabled():
 +        return "off"
-+    try:
-+        style = parse_conf()[0]["autohide-style"].strip().lower()
-+    except OSError:
-+        style = "slide"
++    style = str(conf_value("autohide-style", "slide")).strip().lower()
 +    return "instant" if style == "instant" else "slide"
 +
 +
@@ -2135,11 +2222,12 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +        cfg["start_hidden"] = True
 +        cfg["on-sigusr1"] = "show"
 +        cfg["on-sigusr2"] = "hide"
++    fast = mode == "slide"                             # icons prepared in advance, modules only `cat` them
 +    for a in apps:
 +        cfg[f"image#dock-{a['id']}"] = {
-+            "exec": f"{SELF} icon {a['id']}",
++            "exec": f"cat {shlex.quote(out_file(a['id']))}" if fast else f"{SELF} icon {a['id']}",
 +            "size": size,
-+            "interval": 2,
++            "interval": 1 if fast else 2,
 +            "tooltip": True,
 +            "on-click": f"{SELF} launch {a['id']}",
 +            "on-click-middle": f"{SELF} launch --new {a['id']}",
@@ -2152,11 +2240,366 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +        json.dump(cfg, f, indent=2, ensure_ascii=False)
 +        f.write("\n")
 +    os.replace(tmp, OUT_JSON)
++    if fast:
++        refresh_icons(apps)                            # the files the `cat` modules read must exist before the dock starts
 +
 +
 +# ----------------------------------------------------------------------------------------------
 +# running windows (Hyprland)
 +# ----------------------------------------------------------------------------------------------
++# ----------------------------------------------------------------------------------------------
++# unified layout: one connected bar with the dock in the middle
++# ----------------------------------------------------------------------------------------------
++def strip_jsonc(text):
++    """Remove // and /* */ comments (not inside strings) and trailing commas, so json can read a Waybar config."""
++    out, i, n = [], 0, len(text)
++    in_str = esc = False
++    while i < n:
++        c = text[i]
++        if in_str:
++            out.append(c)
++            if esc:
++                esc = False
++            elif c == "\\":
++                esc = True
++            elif c == '"':
++                in_str = False
++            i += 1
++        elif c == '"':
++            in_str = True
++            out.append(c)
++            i += 1
++        elif c == "/" and text[i + 1:i + 2] == "/":
++            while i < n and text[i] != "\n":
++                i += 1
++        elif c == "/" and text[i + 1:i + 2] == "*":
++            j = text.find("*/", i + 2)
++            i = n if j < 0 else j + 2
++        else:
++            out.append(c)
++            i += 1
++    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
++
++
++def load_jsonc(path):
++    with open(path, encoding="utf-8") as f:
++        return json.loads(strip_jsonc(f.read()))
++
++
++def unified_geometry(s, shape):
++    """-> (thickness of the bar in px, outer margin in px). Capsule floats a little; cube is flush with the edge."""
++    size = int(s["unified-size"])
++    return size + 18, (6 if shape == "capsule" else 0)
++
++
++def gen_unified():
++    s, apps = parse_conf()
++    pos, shape, mode = position(), current_shape(), autohide_mode()
++    vertical = pos in ("left", "right")
++    size = int(s["unified-size"])
++    thick, m = unified_geometry(s, shape)
++    base = load_jsonc(BAR_CONF)
++
++    skip = ("position", "margin-top", "margin-bottom", "margin-left", "margin-right", "height", "width", "layer",
++            "exclusive", "name", "start_hidden", "on-sigusr1", "on-sigusr2")
++    cfg = {k: v for k, v in base.items() if not k.startswith("modules-") and k not in skip}
++
++    left = list(base.get("modules-left", []))
++    right = list(base.get("modules-right", []))
++    extra = list(base.get("modules-center", []))          # your centre modules (the clock) move to the right end,
++    if right and right[-1] == "custom/swaync":            # next to the notification button, like Windows 11
++        right = right[:-1] + extra + right[-1:]
++    else:
++        right += extra
++
++    fast = mode == "slide"                                 # icons prepared in advance, modules only `cat` them
++    names = [f"image#unified-{a['id']}" for a in apps]
++    head = {
++        "name": "unified",                                 # CSS: window#waybar.unified; also the layer namespace
++        "layer": "top",
++        "position": pos,
++        "exclusive": mode == "off",                        # a hiding bar must not reserve screen space
++        "spacing": 0,
++        "modules-left": left,
++        "modules-center": names + ["wlr/taskbar"],
++        "modules-right": right,
++    }
++    head["width" if vertical else "height"] = thick
++    side = {"top": ("top", "left", "right"), "bottom": ("bottom", "left", "right"),
++            "left": ("left", "top", "bottom"), "right": ("right", "top", "bottom")}[pos]
++    if m:
++        for k in side:
++            head[f"margin-{k}"] = m
++    cfg = {**head, **cfg}
++
++    if vertical:                                           # a narrow bar: short formats, text turned
++        if "clock" in cfg:
++            cfg["clock"] = {**cfg["clock"], "format": "{:%H\n%M}", "format-alt": "{:%d\n%b}", "tooltip": True,
++                            "tooltip-format": "{:%A, %d %B %Y}"}
++        if "battery" in cfg:
++            icon = {"format": "{icon}", "format-charging": "{icon}", "format-plugged": "{icon}",
++                    "format-full": "{icon}", "tooltip-format": "{capacity}%  {timeTo}"}
++            cfg["battery"] = {**cfg["battery"], **icon}
++        if "pulseaudio" in cfg:
++            cfg["pulseaudio"] = {**cfg["pulseaudio"], "format": "{icon}", "format-bluetooth": "{icon}",
++                                 "tooltip-format": "{desc}  {volume}%"}
++        if "network" in cfg:
++            cfg["network"] = {**cfg["network"], "format-ethernet": "󰊗", "format-disconnected": ""}
++        if "custom/prayer" in cfg:                         # only the mosque icon; the schedule is in the tooltip
++            pr = dict(cfg["custom/prayer"])
++            if "--compact" not in str(pr.get("exec", "")):
++                pr["exec"] = f"{pr.get('exec', '')} --compact".strip()
++            pr["tooltip"] = True
++            cfg["custom/prayer"] = pr
++    if "custom/swaync" in cfg:                             # the connected bar: the notification button is a "menu" icon
++        col = read_colors()
++        menu = "󰍜"                                         # three lines
++        dim = lambda t: f"<span foreground='{col['outline']}'>{t}</span>"
++        dot = lambda c: f"<span foreground='{c}'><sup>●</sup></span>"
++        # keys = the states swaync-client -swb reports; a dot says "there are notifications", dim = do not disturb
++        icons = {"none": menu, "notification": menu + dot(col["primary"]),
++                 "dnd-none": dim(menu), "dnd-notification": dim(menu) + dot(col["outline"]),
++                 "inhibited-none": menu, "inhibited-notification": menu + dot(col["primary"]),
++                 "dnd-inhibited-none": dim(menu), "dnd-inhibited-notification": dim(menu) + dot(col["outline"])}
++        cfg["custom/swaync"] = {**cfg["custom/swaync"], "format": "{icon}", "format-icons": icons}
++    if vertical:                                           # custom modules were seen hugging the left edge of a vertical bar
++        for name in ("custom/prayer", "custom/swaync"):
++            if name in cfg:
++                cfg[name] = {**cfg[name], "align": 0.5, "justify": "center"}
++
++    ignore = []
++    for a in apps:
++        for c in a["classes"]:
++            ignore += [c, c.lower(), c.capitalize()]
++    ignore += [c.strip() for c in s["ignore"].split(",") if c.strip()]
++    cfg["wlr/taskbar"] = {
++        "format": "{icon}", "icon-size": int(size * 0.89), "all-outputs": True, "tooltip-format": "{title}",
++        "on-click": "activate", "on-click-middle": "close", "on-click-right": "close",
++        "ignore-list": list(dict.fromkeys(ignore)),
++    }
++    for a in apps:
++        cfg[f"image#unified-{a['id']}"] = {
++            "exec": f"cat {shlex.quote(out_file(a['id']))}" if fast else f"{SELF} icon {a['id']}",
++            "size": size, "interval": 1 if fast else 2, "tooltip": True,
++            "on-click": f"{SELF} launch {a['id']}",
++            "on-click-middle": f"{SELF} launch --new {a['id']}",
++            "on-click-right": f"{SELF} launch --close {a['id']}",
++        }
++    if mode == "instant":
++        cfg["start_hidden"] = True
++        cfg["on-sigusr1"] = "show"
++        cfg["on-sigusr2"] = "hide"
++
++    os.makedirs(os.path.dirname(UNI_JSON), exist_ok=True)
++    for path, write in ((UNI_JSON, lambda f: (f.write("// generated by ~/scripts/dock.py from config.jsonc + dock-apps.conf"
++                                                      " - do not edit, it is rewritten\n"),
++                                              json.dump(cfg, f, indent=2, ensure_ascii=False), f.write("\n"))),
++                        (UNI_CSS, lambda f: f.write(unified_css(shape, pos, size)))):
++        tmp = path + f".tmp{os.getpid()}"
++        with open(tmp, "w", encoding="utf-8") as f:
++            write(f)
++        os.replace(tmp, path)
++    if fast:
++        refresh_icons(apps)
++
++
++def unified_css(shape, pos, size):
++    """The style of the unified bar for one shape (capsule / cube) and position. Same color tokens as every other
++    piece (colors-waybar.css), so dark / light mode and the blur switch apply to it as well."""
++    v = pos in ("left", "right")
++    cap = shape == "capsule"
++    edge = {"top": "border-bottom", "bottom": "border-top", "left": "border-right", "right": "border-left"}[pos]
++    frame = "border: 1px solid @outline;" if cap else f"{edge}: 1px solid @outline;"
++    r_bar, r_mod, r_tile = ("16px", "12px", "10px") if cap else ("0px", "0px", "0px")
++    r_dot = "50px" if cap else "0px"
++    mod_pad, mod_mar = ("8px 0", "1px 0") if v else ("0 10px", "0 1px")
++    tile_pad, tile_mar = ("5px 3px", "1px 0") if v else ("3px 5px", "0 1px")
++    bar_pad = "6px 0" if v else "0 8px"
++    # Workspaces: a small track holding small dots; the active one is a longer pill. GTK stretches a button to the whole
++    # height of its container, and min-height is only a lower limit, so the size is made by MARGINS computed from the
++    # bar's thickness: (thickness - 2 px of frame - track) / 2 around the track, (track - dot) / 2 around each dot.
++    dot, long_, hover_ = 8, 24, 13
++    track = dot + 14
++    thick = size + 18
++    t_m = max((thick - 2 - track) // 2, 0)          # space between the bar's edge and the track
++    d_m = (track - dot) // 2                       # space between the track and a dot
++    if v:
++        ws_pad, ws_mar = f"6px 0", f"6px {t_m}px"
++        btn_mar = f"3px {d_m}px"
++        btn_size = f"min-width: {dot}px; min-height: {dot}px;"
++        grow, hover_grow = f"min-height: {long_}px;", f"min-height: {hover_}px;"
++    else:
++        ws_pad, ws_mar = f"0 6px", f"{t_m}px 6px"
++        btn_mar = f"{d_m}px 3px"
++        btn_size = f"min-width: {dot}px; min-height: {dot}px;"
++        grow, hover_grow = f"min-width: {long_}px;", f"min-width: {hover_}px;"
++    r_track = "999px" if cap else "0px"
++    grad = ("linear-gradient(to bottom, transparent 38%, @primary 38%, @primary 62%, transparent 62%)" if v else
++            "linear-gradient(to right, transparent 38%, @primary 38%, @primary 62%, transparent 62%)")
++    grad_size, grad_pos = ("3px 100%", "left center") if v else ("100% 3px", "center bottom")
++    W = "window#waybar.unified"
++    flat = ", ".join(f"{W} #{i}" for i in ("custom-prayer", "tray", "battery", "pulseaudio", "network", "clock",
++                                          "custom-swaync"))
++    tiles = f"{W} #image,\n{W} #taskbar button"
++    inner = thick - 2                                        # width of the bar's inside (frame removed)
++    centered = (f"/* vertical bar: let the label of these two modules span the whole width of the bar, so that the icon\n"
++                f"   is centred whatever its alignment (it was seen hugging the left edge) */\n"
++                f"{W} #custom-prayer,\n{W} #custom-prayer label,\n{W} #custom-swaync,\n{W} #custom-swaync label {{\n"
++                f"    min-width: {inner}px;\n    padding-left: 0;\n    padding-right: 0;\n}}") if v else ""
++    flat_hover = ",\n".join(f"{W} #{i}:hover" for i in ("custom-prayer", "battery", "pulseaudio", "network", "clock",
++                                                       "custom-swaync"))
++    return f"""/* generated by dock.py - unified bar, {shape} look, position {pos}. Do not edit: it is rewritten */
++@import "{WAL}/colors-waybar.css";
++
++* {{
++    border: none;
++    border-radius: 0px;
++    font-family: "Adwaita Sans", "JetBrainsMono Nerd Font Propo", sans-serif;
++    font-weight: bold;
++    transition: all 0.2s cubic-bezier(0.4, 0.0, 0.2, 1);
++    min-height: 0;
++    padding: 0;
++    margin: 0;
++}}
++
++/* the whole bar is ONE surface: solid, or tinted glass when blur is on */
++{W} {{
++    background-color: @ui-panel;
++    {frame}
++    border-radius: {r_bar};
++    padding: {bar_pad};
++    color: @on-surface;
++}}
++
++tooltip {{
++    background: @background;
++    border: 1px solid @outline-variant;
++    border-radius: {"12px" if cap else "0px"};
++}}
++
++tooltip label {{
++    color: @foreground;
++    padding: 6px;
++}}
++
++/* modules are flat: no pill of their own, they sit on the bar */
++{flat} {{
++    background-color: transparent;
++    color: @on-surface;
++    padding: {mod_pad};
++    margin: {mod_mar};
++    border-radius: {r_mod};
++}}
++
++/* workspaces: a quiet track with dots (round in the capsule look, square in the cube look); the active one grows
++   into a pill. Dots use @outline (>= 3:1 on the track), the active one @primary; the SHAPE tells them apart too. */
++{centered}
++
++{W} #workspaces {{
++    background-color: @ui-card;
++    border-radius: {r_track};
++    padding: {ws_pad};
++    margin: {ws_mar};
++}}
++
++{W} #workspaces button {{
++    padding: 0;
++    margin: {btn_mar};
++    {btn_size}
++    border-radius: {r_dot};
++    color: transparent;
++    background-color: @outline;
++}}
++
++/* order matters (same specificity): hover < urgent < active */
++{W} #workspaces button:hover {{
++    background-color: @on-surface-variant;
++    {hover_grow}
++}}
++
++{W} #workspaces button.urgent {{
++    background-color: @error;
++}}
++
++{W} #workspaces button.active {{
++    background-color: @primary;
++    {grow}
++}}
++
++{flat_hover} {{
++    background-color: @ui-card-hover;
++}}
++
++/* the notification button is a three-line "menu" icon; it lights up when there are notifications, dims in do-not-disturb */
++{W} #custom-swaync {{
++    font-size: 1.25em;
++}}
++
++{W} #custom-swaync.notification {{
++    color: @primary;
++}}
++
++{W} #custom-swaync.dnd-none,
++{W} #custom-swaync.dnd-notification,
++{W} #custom-swaync.inhibited-none,
++{W} #custom-swaync.inhibited-notification {{
++    color: @outline;
++}}
++
++/* the mosque icon is accented while the adhan is fresh (see prayer_times.py) */
++{W} #custom-prayer.adhan {{
++    color: @primary;
++}}
++
++{W} #battery.charging,
++{W} #battery.plugged {{
++    color: @success;
++}}
++
++{W} #battery.warning:not(.charging) {{
++    color: @warning;
++}}
++
++{W} #battery.critical:not(.charging) {{
++    color: @error;
++}}
++
++/* the dock part: one tile per app (pinned = image modules, running = taskbar buttons) */
++{tiles} {{
++    background-color: transparent;
++    border-radius: {r_tile};
++    padding: {tile_pad};
++    margin: {tile_mar};
++}}
++
++{W} #image:hover,
++{W} #taskbar button:hover {{
++    background-color: @ui-card-hover;
++}}
++
++{W} #image:active,
++{W} #taskbar button:active {{
++    background-color: @ui-card;
++}}
++
++/* running apps that are not pinned: a short bar in the accent color (pinned apps draw it inside their icon) */
++{W} #taskbar button {{
++    background-image: {grad};
++    background-size: {grad_size};
++    background-repeat: no-repeat;
++    background-position: {grad_pos};
++}}
++
++{W} #taskbar button.active {{
++    background-color: @ui-card;
++}}
++
++{W} #taskbar button.urgent {{
++    background-color: @error;
++}}
++"""
++
++
 +def clients():
 +    override = os.environ.get("DOCK_CLIENTS_JSON")
 +    if override:
@@ -2435,24 +2878,68 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +    return out
 +
 +
++def icon_info(app, col):
++    """-> (icon file, tooltip) for a pinned app, as it looks right now (running or not)."""
++    running = bool(windows_of(app))
++    path = render(app, resolve_icon(app), running, col)
++    return path, app["label"] + ("  (running)" if running else "")
++
++
 +def icon(app_id):
 +    _, app = find_app(app_id)
-+    col = read_colors()
-+    running = bool(windows_of(app))
 +    try:
-+        path = render(app, resolve_icon(app), running, col)
++        path, tip = icon_info(app, read_colors())
 +    except Exception as e:                                 # never leave Waybar with a traceback
 +        print(f"dock icon {app_id}: {e}", file=sys.stderr)
 +        return
 +    print(path)
-+    print(app["label"] + ("  (running)" if running else ""))
++    print(tip)
++
++
++def out_file(app_id):
++    return os.path.join(CACHE, f"out-{app_id}.txt")
++
++
++def refresh_icons(apps=None):
++    """slide style: write what every icon module will show ("path\ntooltip") to out-<id>.txt, only when it changed."""
++    if apps is None:
++        apps = parse_conf()[1]
++    col = read_colors()
++    os.makedirs(CACHE, exist_ok=True)
++    for a in apps:
++        try:
++            path, tip = icon_info(a, col)
++        except Exception as e:
++            print(f"dock icon {a['id']}: {e}", file=sys.stderr)
++            continue
++        text = f"{path}\n{tip}\n"
++        f = out_file(a["id"])
++        try:
++            with open(f, encoding="utf-8") as fh:
++                if fh.read() == text:
++                    continue
++        except OSError:
++            pass
++        tmp = f + f".tmp{os.getpid()}"
++        with open(tmp, "w", encoding="utf-8") as fh:
++            fh.write(text)
++        os.replace(tmp, f)
 +
 +
 +# ----------------------------------------------------------------------------------------------
 +# auto-hide
 +# ----------------------------------------------------------------------------------------------
++def target():
++    """What auto-hide acts on: the dock (split layout) or the whole unified bar."""
++    if layout() == "unified":
++        return {"name": "unified", "json": UNI_JSON, "css": UNI_CSS}
++    return {"name": "dock", "json": OUT_JSON, "css": os.path.join(os.path.dirname(OUT_JSON), "dock-style.css")}
++
++
 +def dock_pids():
-+    """Process ids of the dock's Waybar (the one started with dock.jsonc); killed-but-not-reaped ones are skipped."""
++    """Process ids of the Waybar that auto-hide acts on (started with dock.jsonc / unified.jsonc); killed-but-not-
++    reaped ones are skipped."""
++    needle = os.path.basename(target()["json"]).encode()
 +    out = []
 +    for d in os.listdir("/proc"):
 +        if not d.isdigit():
@@ -2465,7 +2952,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +            if comm != "waybar" or state == "Z":
 +                continue
 +            with open(f"/proc/{d}/cmdline", "rb") as f:
-+                if b"dock.jsonc" in f.read():
++                if needle in f.read():
 +                    out.append(int(d))
 +        except (OSError, ValueError):
 +            continue
@@ -2488,8 +2975,9 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +    """slide style: start the dock's Waybar (the layer is mapped -> Hyprland slides it in)."""
 +    if live_dock_pids():
 +        return
++    t = target()
 +    try:
-+        subprocess.Popen(["waybar", "-c", OUT_JSON, "-s", os.path.join(os.path.dirname(OUT_JSON), "dock-style.css")],
++        subprocess.Popen(["waybar", "-c", t["json"], "-s", t["css"]],
 +                         start_new_session=True, stdin=subprocess.DEVNULL,
 +                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 +    except OSError as e:
@@ -2551,9 +3039,19 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +    return out
 +
 +
++def watch_zone():
++    """-> (edge, half-length of the reveal zone along the edge or None = whole edge, depth of the stay zone)."""
++    s, apps = parse_conf()
++    if target()["name"] == "unified":
++        thick, m = unified_geometry(s, current_shape())
++        return position(), None, thick + m + 10
++    width, height, margin = geometry(s, apps)
++    return "bottom", width / 2 + 60, height + margin + 10
++
++
 +def autohide():
 +    s, apps = parse_conf()
-+    width, height, margin = geometry(s, apps)
++    edge, half, depth = watch_zone()
 +    style = autohide_mode()
 +    if style == "off":
 +        print("dock autohide: auto-hide is switched off", file=sys.stderr)
@@ -2563,7 +3061,11 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +    reveal_delay = 0.12
 +
 +    def reveal():
-+        dock_start() if slide else tell_dock(True)
++        if slide:
++            refresh_icons(apps)                             # ready before the dock exists -> all icons in its first frame
++            dock_start()
++        else:
++            tell_dock(True)
 +
 +    def conceal():
 +        dock_stop() if slide else tell_dock(False)
@@ -2595,7 +3097,6 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +
 +    shown, since_in, since_out, last_tell, failures = False, None, None, 0.0, 0
 +    mons, mons_t = [], 0.0
-+    half = width / 2 + 60                                   # reveal / stay zone: a bit wider than the dock
 +    while True:
 +        now = time.time()
 +        try:
@@ -2614,9 +3115,15 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +        in_trigger = in_dock = False
 +        for left, top, w, h in mons:
 +            if left <= x < left + w and top <= y < top + h:
-+                bottom, cx = top + h, left + w / 2
-+                in_trigger = y >= bottom - 2 and abs(x - cx) <= half
-+                in_dock = y >= bottom - (height + margin + 10) and abs(x - cx) <= half + 20
++                right, bottom = left + w, top + h
++                if edge in ("bottom", "top"):
++                    dist = (bottom - y) if edge == "bottom" else (y - top)       # distance from the bar's screen edge
++                    along = abs(x - (left + w / 2))
++                else:
++                    dist = (x - left) if edge == "left" else (right - x)
++                    along = abs(y - (top + h / 2))
++                in_trigger = dist <= 2 and (half is None or along <= half)
++                in_dock = dist <= depth and (half is None or along <= half + 20)
 +                break
 +        if not shown:
 +            if in_trigger:
@@ -2652,6 +3159,12 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +        print("on" if autohide_enabled() else "off")
 +    elif len(argv) >= 2 and argv[1] == "autohide-mode":
 +        print(autohide_mode())
++    elif len(argv) >= 2 and argv[1] == "gen-unified":
++        gen_unified()
++    elif len(argv) >= 2 and argv[1] == "layout":
++        print(layout())
++    elif len(argv) >= 2 and argv[1] == "position":
++        print(position())
 +    elif len(argv) >= 3 and argv[1] == "launch":
 +        mode = "new" if argv[2] == "--new" else "close" if argv[2] == "--close" else "focus"
 +        launch(argv[-1], mode)
@@ -2665,35 +3178,49 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +    sys.exit(main(sys.argv))
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/panels.sh dotfiles-baru1.2/scripts/panels.sh
 --- /tmp/orig/dotfiles-baru1.2/scripts/panels.sh	1970-01-01 00:00:00.000000000 +0000
-+++ dotfiles-baru1.2/scripts/panels.sh	2026-11-30 22:35:53.037315756 +0000
-@@ -0,0 +1,170 @@
++++ dotfiles-baru1.2/scripts/panels.sh	2026-12-02 05:47:36.833449933 +0000
+@@ -0,0 +1,239 @@
 +#!/usr/bin/env bash
-+# panels.sh - switch the Waybar BAR and the Waybar DOCK on and off, each on its own.
++# panels.sh - the Waybar bar and dock: switch them on and off, choose the layout and the position.
 +#
-+#   panels.sh menu                   rofi menu (SUPER + SHIFT + D): bar, dock, both, dock auto-hide
-+#   panels.sh toggle bar|dock|both   flip one (or both)
-+#   panels.sh on|off  bar|dock|both  set one (or both) directly
-+#   panels.sh status [bar|dock]      print "on"/"off" (the saved choice) and whether it is running
-+#   panels.sh start                  start every panel that is switched on and not running (login autostart)
-+#   panels.sh reload                 start what is missing, reload the style/config of what runs (theme switch)
-+#   panels.sh restart bar|dock       stop and start again (e.g. after editing dock-apps.conf)
-+#   panels.sh autohide on|off|toggle|status   dock auto-hide (hides until the mouse touches the bottom edge)
-+#   panels.sh refresh                after a color / blur change: bar reloads, dock reloads or restarts
-+#   panels.sh running bar|dock       exit status 0 if that panel is running (used by other scripts)
++#   panels.sh menu                       rofi menu (SUPER + SHIFT + D)
++#   panels.sh toggle bar|dock|both       flip one (or both)             [dock: split layout only]
++#   panels.sh on|off  bar|dock|both      set one (or both) directly
++#   panels.sh layout split|unified|toggle|status
++#                                        split   = top bar + a separate dock
++#                                        unified = ONE connected bar with the dock in the middle (like Windows 11)
++#   panels.sh position top|bottom|left|right|next|status
++#                                        where the unified bar sits (left / right = a vertical bar)
++#   panels.sh autohide on|off|toggle|status
++#                                        hide until the mouse touches the screen edge (the dock in split,
++#                                        the whole bar in unified)
++#   panels.sh status [bar|dock]          saved choice + whether it is running
++#   panels.sh start                      start every panel that is switched on and not running (login autostart)
++#   panels.sh reload                     start what is missing, reload the style/config of what runs (theme switch)
++#   panels.sh refresh                    after a color / blur change: reload what runs (never starts anything)
++#   panels.sh restart bar|dock           stop and start again (e.g. after editing dock-apps.conf)
++#   panels.sh running bar|dock           exit status 0 if that panel is active (used by other scripts)
 +#
-+# The bar and the dock are two separate `waybar` processes. They are told apart by their command line
-+# (the dock is started with dock.jsonc), so switching ONE off sends SIGTERM to that process only.
-+# The choice is remembered in ~/.cache/panel-bar and ~/.cache/panel-dock (default: both on), so the next login
-+# starts only what you left switched on. Auto-hide is remembered in ~/.cache/dock-autohide (default: the
-+# @autohide line of dock-apps.conf). With auto-hide a small watcher (dock.py autohide) runs next to the dock.
-+# Auto-hide style "slide" (default): the WATCHER starts and stops the dock's Waybar, which is what lets Hyprland
-+# slide it in and out, so while the dock is hidden there is no dock process at all, only the watcher.
-+# That is why "is the dock active" means: its Waybar OR its watcher is running.
++# Every panel is its own `waybar` process, told apart by its command line (dock.jsonc = the dock, anything else = the
++# bar, which in the unified layout is unified.jsonc). Switching ONE off sends SIGTERM to that process only.
++# Choices are remembered in ~/.cache: panel-bar, panel-dock (on/off, default on), bar-layout, bar-position,
++# dock-autohide (split) and bar-autohide (unified). Their defaults are the @ lines of dock-apps.conf.
++#
++# Auto-hide style "slide" (default): a small WATCHER (dock.py autohide) starts and stops the auto-hidden Waybar,
++# which is what lets Hyprland slide it in and out, so while it is hidden there is no process for it at all, only the
++# watcher. That is why "is a panel active" means: its Waybar OR (it is the one the watcher serves AND the watcher runs).
 +set -u
 +WB="$HOME/.config/waybar"
 +CACHE="$HOME/.cache"
 +SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 +DOCKPY="$SELF_DIR/dock.py"
++
++cur_layout()     { python3 "$DOCKPY" layout 2> /dev/null || echo split; }          # split | unified
++cur_position()   { python3 "$DOCKPY" position 2> /dev/null || echo bottom; }
++autohide_state() { python3 "$DOCKPY" autohide-state 2> /dev/null || echo off; }     # on | off  (of what the layout shows)
++autohide_mode()  { python3 "$DOCKPY" autohide-mode 2> /dev/null || echo off; }      # off | slide | instant
++served()         { [ "$(cur_layout)" = unified ] && echo bar || echo dock; }        # the panel auto-hide acts on
++panels()         { [ "$(cur_layout)" = unified ] && echo bar || echo "bar dock"; }  # panels that exist in this layout
 +
 +pids() {   # pids bar|dock -> process ids of that panel
 +    local pid args
@@ -2706,41 +3233,49 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/panels.sh dotfiles-b
 +        esac
 +    done
 +}
++watcher_pids()  { pgrep -f "dock\\.py autohide\$" 2> /dev/null; }
++start_watcher() { [ -z "$(watcher_pids)" ] && setsid -f python3 "$DOCKPY" autohide > /dev/null 2>&1; return 0; }
++stop_watcher()  { local w; w=$(watcher_pids); [ -n "$w" ] && kill $w 2> /dev/null; return 0; }
 +is_running() {
-+    if [ "$1" = dock ]; then [ -n "$(pids dock)" ] || [ -n "$(watcher_pids)" ]; else [ -n "$(pids "$1")" ]; fi
++    [ -n "$(pids "$1")" ] || { [ "$1" = "$(served)" ] && [ -n "$(watcher_pids)" ]; }
 +}
 +choice() { local c; c=$(cat "$CACHE/panel-$1" 2> /dev/null); [ "$c" = off ] && echo off || echo on; }
 +save()   { mkdir -p "$CACHE"; echo "$2" > "$CACHE/panel-$1"; }
-+
-+autohide_state() { python3 "$DOCKPY" autohide-state 2> /dev/null || echo off; }
-+autohide_mode()  { python3 "$DOCKPY" autohide-mode 2> /dev/null || echo off; }     # off | slide | instant
-+watcher_pids()   { pgrep -f "dock\\.py autohide\$" 2> /dev/null; }
-+start_watcher()  { [ -z "$(watcher_pids)" ] && setsid -f python3 "$DOCKPY" autohide > /dev/null 2>&1; return 0; }
-+stop_watcher()   { local w; w=$(watcher_pids); [ -n "$w" ] && kill $w 2> /dev/null; return 0; }
++say()    { command -v notify-send > /dev/null && notify-send -t 2500 "Panels" "$1"; return 0; }
 +
 +sync_dock_style() {   # dock-style.css follows the shape (cube / capsule) of the bar's style.css
 +    local shape=capsule
 +    case "$(readlink -f "$WB/style.css" 2> /dev/null)" in *theme2.css) shape=cube ;; esac
 +    ln -sfn "$WB/dock-$shape.css" "$WB/dock-style.css"
 +}
++generate() {          # generate bar|dock : (re)write the generated config of that panel, if it has one
++    case "$1" in
++        dock) sync_dock_style; python3 "$DOCKPY" gen ;;
++        bar)  if [ "$(cur_layout)" = unified ]; then python3 "$DOCKPY" gen-unified; else return 0; fi ;;
++    esac
++}
++cmd_of() {            # cmd_of bar|dock -> the waybar command line of that panel in this layout
++    case "$1" in
++        dock) echo "waybar -c $WB/dock.jsonc -s $WB/dock-style.css" ;;
++        bar)  if [ "$(cur_layout)" = unified ]; then echo "waybar -c $WB/unified.jsonc -s $WB/unified-style.css"
++              else echo "waybar -c $WB/config.jsonc -s $WB/style.css"; fi ;;
++    esac
++}
 +
 +start_panel() {   # start_panel bar|dock
 +    is_running "$1" && return 0
-+    case "$1" in
-+        bar)  setsid -f waybar -c "$WB/config.jsonc" -s "$WB/style.css" > /dev/null 2>&1 ;;
-+        dock) sync_dock_style
-+              python3 "$DOCKPY" gen || { echo "panels: could not write dock.jsonc" >&2; return 1; }
-+              case "$(autohide_mode)" in
-+                  slide)   start_watcher ;;      # the watcher starts / stops the dock itself: that is what slides
-+                  instant) setsid -f waybar -c "$WB/dock.jsonc" -s "$WB/dock-style.css" > /dev/null 2>&1
-+                           start_watcher ;;
-+                  *)       setsid -f waybar -c "$WB/dock.jsonc" -s "$WB/dock-style.css" > /dev/null 2>&1 ;;
-+              esac ;;
-+    esac
++    generate "$1" || { echo "panels: could not write the config of $1" >&2; return 1; }
++    if [ "$1" = "$(served)" ]; then
++        case "$(autohide_mode)" in
++            slide)   start_watcher; return 0 ;;     # the watcher starts / stops it itself: that is what slides
++            instant) setsid -f $(cmd_of "$1") > /dev/null 2>&1; start_watcher; return 0 ;;
++        esac
++    fi
++    setsid -f $(cmd_of "$1") > /dev/null 2>&1
 +}
 +stop_panel() {    # stop_panel bar|dock  -> SIGTERM to THAT panel only
 +    local p n=0
-+    if [ "$1" = dock ]; then       # watcher first, and wait for it, so it cannot start the dock again behind our back
++    if [ "$1" = "$(served)" ]; then   # watcher first, and wait for it, so it cannot start the panel again behind our back
 +        stop_watcher
 +        while [ -n "$(watcher_pids)" ] && [ $n -lt 20 ]; do sleep 0.05; n=$((n+1)); done
 +        n=0
@@ -2753,90 +3288,298 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/panels.sh dotfiles-b
 +}
 +reload_panel() {  # reload_panel bar|dock : style + config in place, no restart
 +    is_running "$1" || return 0
-+    local p; p=$(pids "$1")
-+    if [ "$1" = dock ]; then
-+        sync_dock_style
-+        if [ "$(autohide_state)" = on ]; then
-+            # with auto-hide SIGUSR2 means "hide", not "reload": restart instead (the dock is hidden most of the time anyway)
-+            stop_panel dock; start_panel dock
-+            return 0
-+        fi
-+        python3 "$DOCKPY" gen
++    if [ "$1" = "$(served)" ] && [ "$(autohide_state)" = on ]; then
++        # with auto-hide SIGUSR2 means "hide", not "reload": restart instead (it is hidden most of the time anyway)
++        stop_panel "$1"; start_panel "$1"
++        return 0
 +    fi
++    generate "$1"
++    local p; p=$(pids "$1")
 +    [ -n "$p" ] && kill -USR2 $p 2> /dev/null
++    return 0
 +}
 +
-+targets() { case "${1:-}" in bar) echo bar ;; dock) echo dock ;; both|all) echo "bar dock" ;; *) return 1 ;; esac; }
-+say() { command -v notify-send > /dev/null && notify-send -t 2500 "Panels" "$1"; }
-+
++targets() {   # targets bar|dock|both -> the panels meant, for this layout
++    case "${1:-}" in
++        bar)      echo bar ;;
++        dock)     if [ "$(cur_layout)" = unified ]; then echo "panels: in the unified layout the dock is part of the bar" >&2; return 1; fi; echo dock ;;
++        both|all) panels ;;
++        *)        return 1 ;;
++    esac
++}
 +set_panel() {     # set_panel bar|dock on|off
 +    save "$1" "$2"
 +    if [ "$2" = on ]; then start_panel "$1"; else stop_panel "$1"; fi
 +}
++set_autohide() {  # set_autohide on|off|toggle
++    local cur new f
++    cur=$(autohide_state); new="$1"
++    [ "$new" = toggle ] && { [ "$cur" = on ] && new=off || new=on; }
++    [ "$(cur_layout)" = unified ] && f=bar-autohide || f=dock-autohide
++    mkdir -p "$CACHE"; echo "$new" > "$CACHE/$f"
++    # the config depends on it (hidden start, exclusive zone, signals): restart the panel if it runs
++    if is_running "$(served)"; then stop_panel "$(served)"; start_panel "$(served)"; fi
++    say "auto-hide $new"
++}
++set_layout() {    # set_layout split|unified|toggle
++    local cur new x
++    cur=$(cur_layout); new="$1"
++    [ "$new" = toggle ] && { [ "$cur" = split ] && new=unified || new=split; }
++    case "$new" in split|unified) ;; *) echo "usage: panels.sh layout split|unified|toggle|status" >&2; return 2 ;; esac
++    [ "$new" = "$cur" ] && return 0
++    stop_panel bar; stop_panel dock                  # with the rules of the layout we are leaving
++    mkdir -p "$CACHE"; echo "$new" > "$CACHE/bar-layout"
++    for x in $(panels); do [ "$(choice "$x")" = on ] && start_panel "$x"; done
++    say "layout: $new"
++}
++set_position() {  # set_position top|bottom|left|right|next
++    local cur new
++    cur=$(cur_position); new="$1"
++    if [ "$new" = next ]; then
++        case "$cur" in top) new=right ;; right) new=bottom ;; bottom) new=left ;; *) new=top ;; esac
++    fi
++    case "$new" in top|bottom|left|right) ;; *) echo "usage: panels.sh position top|bottom|left|right|next|status" >&2; return 2 ;; esac
++    mkdir -p "$CACHE"; echo "$new" > "$CACHE/bar-position"
++    if [ "$(cur_layout)" = unified ] && is_running bar; then stop_panel bar; start_panel bar; fi
++    say "position: $new"
++}
 +
 +menu() {
-+    local PROMPT="Bar and Dock" bar dock b d a both_label both_cmd pick
++    local PROMPT="Bar and Dock" pick i
++    local -a labels=() cmds=()
 +    # same trick as the other menus: calling it again while it is open closes it
 +    pgrep -f "rofi -dmenu -p $PROMPT" > /dev/null && { pkill -f "rofi -dmenu -p $PROMPT"; return; }
-+    bar=$(choice bar); dock=$(choice dock)
-+    [ "$bar" = on ]  && b="Bar:  on   (turn off)" || b="Bar:  off   (turn on)"
-+    [ "$dock" = on ] && d="Dock: on   (turn off)" || d="Dock: off   (turn on)"
-+    [ "$(autohide_state)" = on ] && a="Dock auto-hide: on   (turn off)" || a="Dock auto-hide: off   (turn on)"
-+    if [ "$bar" = on ] && [ "$dock" = on ]; then both_label="Turn both off"; both_cmd="off"; else both_label="Turn both on"; both_cmd="on"; fi
-+    pick=$(printf '%s\n%s\n%s\n%s\n' "󰍜  $b" "󰕮  $d" "󰘖  $a" "󰐥  $both_label" |
-+        rofi -dmenu -i -p "$PROMPT" -format i -theme "$HOME/.config/rofi/styles/theme-switcher.rasi")
-+    case "$pick" in
-+        0) "$0" toggle bar ;;
-+        1) "$0" toggle dock ;;
-+        2) "$0" autohide toggle ;;
-+        3) "$0" "$both_cmd" both ;;
-+    esac
++    add() { labels+=("$1"); cmds+=("$2"); }
++    local bar dock ah
++    bar=$(choice bar); dock=$(choice dock); ah=$(autohide_state)
++    if [ "$(cur_layout)" = unified ]; then
++        if [ "$bar" = on ]; then add "󰍜  Bar:  on   (turn off)" "toggle bar"; else add "󰍜  Bar:  off   (turn on)" "toggle bar"; fi
++        if [ "$ah" = on ]; then add "󰘖  Auto-hide: on   (turn off)" "autohide toggle"; else add "󰘖  Auto-hide: off   (turn on)" "autohide toggle"; fi
++        add "󰁁  Position: $(cur_position)   (change...)" "__position__"
++        add "󰕮  Layout: unified   (switch to split)" "layout split"
++    else
++        if [ "$bar" = on ]; then add "󰍜  Bar:  on   (turn off)" "toggle bar"; else add "󰍜  Bar:  off   (turn on)" "toggle bar"; fi
++        if [ "$dock" = on ]; then add "󰕮  Dock: on   (turn off)" "toggle dock"; else add "󰕮  Dock: off   (turn on)" "toggle dock"; fi
++        if [ "$ah" = on ]; then add "󰘖  Dock auto-hide: on   (turn off)" "autohide toggle"; else add "󰘖  Dock auto-hide: off   (turn on)" "autohide toggle"; fi
++        add "󰌪  Layout: split   (switch to one connected bar)" "layout unified"
++        if [ "$bar" = on ] && [ "$dock" = on ]; then add "󰐥  Turn both off" "off both"; else add "󰐥  Turn both on" "on both"; fi
++    fi
++    pick=$(printf '%s\n' "${labels[@]}" | rofi -dmenu -i -p "$PROMPT" -format i -theme "$HOME/.config/rofi/styles/theme-switcher.rasi")
++    [ -z "$pick" ] && return 0
++    i=$pick
++    if [ "${cmds[$i]}" = "__position__" ]; then
++        local p mark cur x; cur=$(cur_position)
++        p=$(for x in top bottom left right; do if [ "$x" = "$cur" ]; then mark="   (current)"; else mark=""; fi; printf '%s\n' "$x$mark"; done |
++            rofi -dmenu -i -p "Position" -theme "$HOME/.config/rofi/styles/theme-switcher.rasi")
++        p=${p%% *}
++        [ -n "$p" ] && "$0" position "$p"
++        return 0
++    fi
++    # shellcheck disable=SC2086
++    "$0" ${cmds[$i]}
 +}
 +
 +cmd="${1:-menu}"; shift || true
 +case "$cmd" in
 +    menu)    menu ;;
 +    toggle)  t=$(targets "${1:-}") || { echo "usage: panels.sh toggle bar|dock|both" >&2; exit 2; }
-+             msg=""
-+             if [ "$t" = "bar dock" ]; then        # "both": all on -> all off, anything else -> all on
-+                 if [ "$(choice bar)" = on ] && [ "$(choice dock)" = on ]; then want=off; else want=on; fi
++             if [ "${1:-}" = both ] || [ "${1:-}" = all ]; then      # "both": all on -> all off, anything else -> all on
++                 want=on; all_on=1
++                 for x in $t; do [ "$(choice "$x")" = on ] || all_on=0; done
++                 [ "$all_on" = 1 ] && want=off
 +                 for x in $t; do set_panel "$x" "$want"; done
-+                 msg="bar and dock $want"
++                 say "$(echo $t | sed 's/ / and /') $want"
 +             else
-+                 if [ "$(choice "$t")" = on ]; then set_panel "$t" off; msg="$t off"; else set_panel "$t" on; msg="$t on"; fi
-+             fi
-+             say "$msg" ;;
++                 if [ "$(choice "$t")" = on ]; then set_panel "$t" off; say "$t off"; else set_panel "$t" on; say "$t on"; fi
++             fi ;;
 +    on|off)  t=$(targets "${1:-}") || { echo "usage: panels.sh $cmd bar|dock|both" >&2; exit 2; }
 +             for x in $t; do set_panel "$x" "$cmd"; done ;;
-+    status)  for x in $(targets "${1:-both}"); do printf '%s: %s (%s)\n' "$x" "$(choice "$x")" "$(is_running "$x" && echo running || echo stopped)"; done
-+             [ "${1:-both}" != bar ] && printf 'dock auto-hide: %s (%s)\n' "$(autohide_state)" "$(autohide_mode)" ;;
++    layout)  case "${1:-status}" in status) cur_layout ;; *) set_layout "$1" ;; esac ;;
++    position) case "${1:-status}" in status) cur_position ;; *) set_position "$1" ;; esac ;;
 +    autohide) case "${1:-status}" in
 +                  status) autohide_state ;;
-+                  on|off|toggle)
-+                      cur=$(autohide_state); new="${1}"
-+                      [ "$new" = toggle ] && { [ "$cur" = on ] && new=off || new=on; }
-+                      mkdir -p "$CACHE"; echo "$new" > "$CACHE/dock-autohide"
-+                      # the dock's config depends on it (hidden start, exclusive zone, signals): restart it if it runs
-+                      if is_running dock; then stop_panel dock; start_panel dock; fi
-+                      say "dock auto-hide $new" ;;
++                  on|off|toggle) set_autohide "$1" ;;
 +                  *) echo "usage: panels.sh autohide on|off|toggle|status" >&2; exit 2 ;;
 +              esac ;;
-+    refresh) [ -n "$(pids bar)" ] && kill -USR2 $(pids bar) 2> /dev/null
-+             if is_running dock; then
-+                 if [ "$(autohide_state)" = on ]; then stop_panel dock; start_panel dock; else kill -USR2 $(pids dock) 2> /dev/null; fi   # autohide: SIGUSR2 would mean "hide"
-+             fi ;;
-+    start)   for x in bar dock; do [ "$(choice "$x")" = on ] && start_panel "$x"; done ;;
-+    reload)  for x in bar dock; do
++    status)  for x in $(panels); do
++                 [ "${1:-both}" = both ] || [ "${1:-both}" = "$x" ] || continue
++                 printf '%s: %s (%s)\n' "$x" "$(choice "$x")" "$(is_running "$x" && echo running || echo stopped)"
++             done
++             printf 'layout: %s, position: %s, auto-hide: %s (%s)\n' "$(cur_layout)" "$(cur_position)" "$(autohide_state)" "$(autohide_mode)" ;;
++    refresh) for x in $(panels); do is_running "$x" && reload_panel "$x"; done; true ;;
++    start)   for x in $(panels); do [ "$(choice "$x")" = on ] && start_panel "$x"; done; true ;;
++    reload)  for x in $(panels); do
 +                 if [ "$(choice "$x")" = on ]; then
 +                     if is_running "$x"; then reload_panel "$x"; else start_panel "$x"; fi
 +                 fi
 +             done ;;
 +    restart) t=$(targets "${1:-}") || { echo "usage: panels.sh restart bar|dock|both" >&2; exit 2; }
-+             for x in $t; do stop_panel "$x"; [ "$(choice "$x")" = on ] && start_panel "$x"; done ;;
++             for x in $t; do stop_panel "$x"; [ "$(choice "$x")" = on ] && start_panel "$x"; done; true ;;
 +    running) [ "${1:-}" = bar ] || [ "${1:-}" = dock ] || exit 2; is_running "$1" ;;
 +    -h|--help) sed -n '2,/^set -u/p' "$0" | sed '$d; s/^# \{0,1\}//' ;;
 +    *) echo "panels.sh: unknown command '$cmd' (try --help)" >&2; exit 2 ;;
 +esac
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/prayer_times.py dotfiles-baru1.2/scripts/prayer_times.py
+--- /tmp/orig/dotfiles-baru1.2/scripts/prayer_times.py	2026-11-27 21:17:30.000000000 +0000
++++ dotfiles-baru1.2/scripts/prayer_times.py	2026-12-02 11:10:49.727423013 +0000
+@@ -9,11 +9,21 @@
+   * output built with json.dumps (no broken JSON if a value contains a quote)
+   * adhan notification fires within 2 minutes of the time, so it is not missed when the
+     script runs a few seconds late; a flag file prevents duplicates
++  * the tooltip is the full day's schedule with the state of every prayer: passed (dimmed, with a check mark),
++    the one that is IN PROGRESS (highlighted, with how long ago the adhan was), and the NEXT one (with a countdown);
++    colors come from the wallpaper palette (~/.cache/wal/colors-waybar.css), so it follows dark / light mode
++  * `--compact` prints only the mosque icon as the bar text (the vertical bar on the left / right edge, where a
++    name and a time do not fit); the tooltip is the same
++
++Test hooks (never needed in normal use): PRAYER_NOW=2026-12-02T15:30 fakes the time (no notification is sent),
++PRAYER_TIMINGS=file.json uses that file as today's timings, PRAYER_WAL=dir reads the palette from there.
+ """
+ import datetime
+ import json
+ import os
++import re
+ import subprocess
++import sys
+ import urllib.request
+ 
+ LATITUDE = "-6.1683"     # default: Jakarta Barat
+@@ -79,29 +89,120 @@
+     return datetime.datetime.strptime(text[:5], "%H:%M")
+ 
+ 
++DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
++MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober",
++          "November", "Desember"]
++
++
++def palette():
++    """Colors of the current wallpaper palette (the tooltip sits on @background, text on it is @foreground)."""
++    col = {"primary": "#c8bfff", "on-primary": "#3c1380", "on-surface": "#e2e1ea",
++           "on-surface-variant": "#c9c5d0", "outline": "#928f9c"}
++    wal = os.environ.get("PRAYER_WAL", os.path.expanduser("~/.cache/wal"))
++    try:
++        with open(os.path.join(wal, "colors-waybar.css"), encoding="utf-8") as f:
++            for name, val in re.findall(r"@define-color\s+([\w-]+)\s+(#[0-9a-fA-F]{6});", f.read()):
++                col[name] = val
++    except OSError:
++        pass
++    return col
++
++
++def span(text, fg=None, bg=None, bold=False):
++    attrs = ""
++    if fg:
++        attrs += f' foreground="{fg}"'
++    if bg:
++        attrs += f' background="{bg}"'
++    if bold:
++        attrs += ' font_weight="bold"'
++    return f"<span{attrs}>{text}</span>"
++
++
++def span_text(seconds):
++    """1h 5m -> "1 j 5 m", under a minute -> "kurang dari 1 m"."""
++    minutes = int(seconds // 60)
++    if minutes < 1:
++        return "kurang dari 1 m"
++    h, m = divmod(minutes, 60)
++    return f"{h} j {m} m" if h and m else (f"{h} j" if h else f"{m} m")
++
++
++def schedule(now, prayers):
++    """-> (rows, current index or None, next index). rows = [(name, datetime, label)].
++    After the last prayer the next one is tomorrow's Subuh (today's time as the estimate)."""
++    rows = []
++    for name, t in prayers.items():
++        h, m = (int(x) for x in t.split(":"))
++        rows.append((name, now.replace(hour=h, minute=m, second=0, microsecond=0), name))
++    current = max((i for i, r in enumerate(rows) if r[1] <= now), default=None)
++    upcoming = [i for i, r in enumerate(rows) if r[1] > now]
++    if upcoming:
++        nxt = upcoming[0]
++    else:
++        name, when, _ = rows[0]
++        rows.append((name, when + datetime.timedelta(days=1), f"{name} (besok)"))
++        nxt = len(rows) - 1
++    return rows, current, nxt
++
++
++def tooltip_markup(now, prayers):
++    c = palette()
++    rows, current, nxt = schedule(now, prayers)
++    title = f"{ICON}  Jadwal Sholat"
++    date = f"{DAYS[now.weekday()]}, {now.day} {MONTHS[now.month - 1]} {now.year}"
++    lines = [span(title, c["primary"], bold=True), span(date, c["on-surface-variant"]), ""]
++    width = max(len(r[2]) for r in rows)
++    for i, (name, when, label) in enumerate(rows):
++        clock = when.strftime("%H:%M")
++        cell = f"<tt>{label.ljust(width)}  {clock}</tt>"
++        if i == nxt:
++            ago = span_text((when - now).total_seconds())
++            lines.append(span("▶ ", c["primary"], bold=True) + span(cell, c["primary"], bold=True)
++                         + span(f"  berikutnya · dalam {ago}", c["primary"]))
++        elif current is not None and i == current:
++            since = span_text((now - when).total_seconds())
++            lines.append(span(f" ● {cell}  sedang berlangsung · adzan {since} lalu ", c["on-primary"], c["primary"],
++                              bold=True))
++        elif current is not None and i < current:
++            lines.append(span(f"✓ {cell}  sudah lewat", c["on-surface-variant"]))
++        else:
++            lines.append(f"· {span(cell, c['on-surface'])}" + span("  belum masuk", c["on-surface-variant"]))
++    return "\n".join(lines)
++
++
++def render(now, prayers, compact):
++    """-> the JSON object for Waybar."""
++    rows, current, nxt = schedule(now, prayers)
++    name, when, label = rows[nxt]
++    text = ICON if compact else f"{ICON} {name} {when.strftime('%H:%M')}"       # the bar says "Subuh", the tooltip "(besok)"
++    out = {"text": text, "tooltip": tooltip_markup(now, prayers)}
++    if current is not None and (now - rows[current][1]).total_seconds() < 15 * 60 and rows[current][0] != "Syuruk":
++        out["class"] = "adhan"                      # within 15 minutes of an adhan: style it in the bar if you like
++    return out
++
++
+ def main():
+-    now = datetime.datetime.now()
++    compact = "--compact" in sys.argv[1:]
++    test_now = os.environ.get("PRAYER_NOW")
++    now = datetime.datetime.fromisoformat(test_now) if test_now else datetime.datetime.now()
+     today = now.date()
+-    timings = load_timings(today)
++    if os.environ.get("PRAYER_TIMINGS"):
++        with open(os.environ["PRAYER_TIMINGS"]) as f:
++            timings = json.load(f)
++    else:
++        timings = load_timings(today)
+     if not timings:
+-        print(json.dumps({"text": "Offline", "tooltip": "Gagal mengambil data"}))
++        print(json.dumps({"text": "Offline" if not compact else ICON, "tooltip": "Gagal mengambil data"}))
+         return
+ 
+     prayers = {NAMES[k]: timings[k][:5] for k in NAMES}
+-    current = hhmm(now.strftime("%H:%M"))
+-
+-    next_name, next_time = None, None
+-    for name, p_time in prayers.items():
+-        if hhmm(p_time) > current:
+-            next_name, next_time = name, p_time
+-            break
+-    if next_name is None:           # everything has passed -> tomorrow's Subuh (today's time as estimate)
+-        next_name, next_time = "Subuh", prayers["Subuh"]
+-
+-    tooltip = "Today's Prayer Schedule:\n" + "\n".join(f"{n}: {t}" for n, t in prayers.items())
+-    print(json.dumps({"text": f"{ICON} {next_name} {next_time}", "tooltip": tooltip}))
++    print(json.dumps(render(now, prayers, compact)))
++    if test_now:
++        return
+ 
+     # Notification at adhan time (not for Syuruk)
++    current = hhmm(now.strftime("%H:%M"))
+     for name, p_time in prayers.items():
+         if name == "Syuruk":
+             continue
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/waybar.sh dotfiles-baru1.2/scripts/waybar.sh
 --- /tmp/orig/dotfiles-baru1.2/scripts/waybar.sh	2026-11-27 21:17:30.000000000 +0000
 +++ dotfiles-baru1.2/scripts/waybar.sh	2026-11-29 18:51:19.903381980 +0000
@@ -2876,8 +3619,8 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/waybar.sh dotfiles-b
  esac
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/check-contrast.py dotfiles-baru1.2/tools/check-contrast.py
 --- /tmp/orig/dotfiles-baru1.2/tools/check-contrast.py	1970-01-01 00:00:00.000000000 +0000
-+++ dotfiles-baru1.2/tools/check-contrast.py	2026-11-29 07:13:35.762068856 +0000
-@@ -0,0 +1,104 @@
++++ dotfiles-baru1.2/tools/check-contrast.py	2026-12-02 10:58:21.273263938 +0000
+@@ -0,0 +1,106 @@
 +#!/usr/bin/env python3
 +"""check-contrast.py - measure the contrast of every text/background pair the UI uses.
 +
@@ -2924,6 +3667,8 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/check-contrast.py dotf
 +    ("rofi: selected+active text",            "tertiary",                  "on_tertiary",              4.5),
 +    ("rofi: selected+urgent text",            "error",                     "on_error",                 4.5),
 +    ("waybar: inactive dot vs bar",           "surface",                   "state_inactive",           2.4),
++    ("unified bar: workspace dot on track",   "surface_container_high",    "outline",                  3.0),
++    ("unified bar: active pill on track",     "surface_container_high",    "primary",                  4.5),
 +    ("waybar: inactive vs ACTIVE dot",        "state_inactive",            "primary",                  2.4),
 +    ("hover button text",                     "primary",                   "on_primary",               4.5),
 +    ("danger button text",                    "error",                     "on_error",                 4.5),
@@ -2984,8 +3729,8 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/check-contrast.py dotf
 +    sys.exit(main())
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/check-theme-refs.py dotfiles-baru1.2/tools/check-theme-refs.py
 --- /tmp/orig/dotfiles-baru1.2/tools/check-theme-refs.py	1970-01-01 00:00:00.000000000 +0000
-+++ dotfiles-baru1.2/tools/check-theme-refs.py	2026-11-29 18:51:41.153220393 +0000
-@@ -0,0 +1,127 @@
++++ dotfiles-baru1.2/tools/check-theme-refs.py	2026-12-02 05:48:13.815819816 +0000
+@@ -0,0 +1,147 @@
 +#!/usr/bin/env python3
 +"""check-theme-refs.py - catch broken color references in the Rofi / Waybar / SwayNC styles BEFORE you see them.
 +
@@ -2995,6 +3740,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/check-theme-refs.py do
 +as the first argument) and checks, for every combination, that:
 +  * every  @name  and  var(name)  used in a .rasi file is defined (in the file itself or in something it @imports)
 +  * every  @name  used in a Waybar / SwayNC .css file is defined (@define-color, or in the generated colors css)
++  * the CSS of the unified bar (generated by dock.py for 2 shapes x 4 positions) only uses tokens that exist
 +  * the generated rofi / css files contain the tokens the styles need
 +Rofi / GTK stay the final judge of syntax; this finds the typical "renamed a token, forgot a file" mistakes.
 +Exit code 1 if anything is unresolved.
@@ -3008,6 +3754,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/check-theme-refs.py do
 +
 +ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 +CONFIG = os.path.join(ROOT, "config")
++sys.path.insert(0, os.path.join(ROOT, "scripts"))
 +
 +RASI_DECL = re.compile(r"(?<![\w-])([A-Za-z][\w-]*)\s*:\s*[^;{}]+;")
 +RASI_REF = re.compile(r"@([A-Za-z][\w-]*)|var\(\s*([A-Za-z][\w-]*)")
@@ -3105,8 +3852,26 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/check-theme-refs.py do
 +                    if bad:
 +                        print(f"{tag} {os.path.basename(css)}: undefined {bad}")
 +                        problems += 1
++    import dock                                            # the unified bar's css is generated, not a file in config/
++    n_uni = 0
++    for mode in ("dark", "light"):
++        for blur in ("off", "on"):
++            with tempfile.TemporaryDirectory() as home:
++                wal = os.path.join(home, "wal")
++                subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "colorgen.py"), "--image", image,
++                                "--mode", mode, "--blur", blur, "--out", wal], check=True)
++                defs, _ = css_defs(os.path.join(wal, "colors-waybar.css"), home)
++                for shape in ("capsule", "cube"):
++                    for pos in ("top", "bottom", "left", "right"):
++                        text = re.sub(r"@import[^\n]*", "", dock.unified_css(shape, pos, 28))
++                        refs = set(CSS_REF.findall(strip_comments(text))) - KEYWORDS
++                        n_uni += 1
++                        if refs - defs:
++                            print(f"[{mode}, blur {blur}] unified css ({shape}, {pos}): undefined {sorted(refs - defs)}")
++                            problems += 1
 +    n_rasi = len(glob.glob(os.path.join(CONFIG, "rofi", "styles", "*.rasi")))
-+    print(f"checked {n_rasi} rasi + {len(css_files)} css files x 4 color states: " +
++    print(f"checked {n_rasi} rasi + {len(css_files)} css files + {n_uni} generated unified-bar css variants "
++          f"x 4 color states: " +
 +          ("all references resolve" if not problems else f"{problems} problem(s)"))
 +    return 1 if problems else 0
 +
@@ -3115,13 +3880,13 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/check-theme-refs.py do
 +    sys.exit(main())
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/sync-from-home.sh dotfiles-baru1.2/tools/sync-from-home.sh
 --- /tmp/orig/dotfiles-baru1.2/tools/sync-from-home.sh	2026-11-27 21:17:30.000000000 +0000
-+++ dotfiles-baru1.2/tools/sync-from-home.sh	2026-11-29 18:51:41.151362306 +0000
++++ dotfiles-baru1.2/tools/sync-from-home.sh	2026-12-01 23:04:40.102608186 +0000
 @@ -11,7 +11,7 @@
  # files that exist only on your machine
  skip() {
      case "$1" in
 -        */waybar/style.css|*/swaync/style.css|*/rofi/shared/shape.rasi|*/hypr/theme.lua|*/hypr/hyprlock-shape.conf|*/hypr/local.lua) return 0 ;;
-+        */waybar/style.css|*/swaync/style.css|*/rofi/shared/shape.rasi|*/hypr/theme.lua|*/hypr/hyprlock-shape.conf|*/hypr/local.lua|*/hypr/blur.lua|*/waybar/dock-style.css|*/waybar/dock.jsonc) return 0 ;;
++        */waybar/style.css|*/swaync/style.css|*/rofi/shared/shape.rasi|*/hypr/theme.lua|*/hypr/hyprlock-shape.conf|*/hypr/local.lua|*/hypr/blur.lua|*/waybar/dock-style.css|*/waybar/dock.jsonc|*/waybar/unified.jsonc|*/waybar/unified-style.css) return 0 ;;
          *.bak|*__pycache__*|*.pyc|*~) return 0 ;;
      esac
      return 1

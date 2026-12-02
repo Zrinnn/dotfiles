@@ -64,7 +64,7 @@ entry {
 
 listview {
     background-color: transparent;
-    lines:            4;
+    lines:            5;
     columns:          1;
     fixed-height:     false;
     scrollbar:        false;

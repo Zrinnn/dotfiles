@@ -123,7 +123,9 @@ hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("hyprshot -m region -o"))
 hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("~/scripts/waybar.sh"))
 hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("~/.config/rofi/launchers/colors.sh"))   -- colors menu: dark / light mode, blur
 hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd("~/scripts/panels.sh menu"))              -- bar / dock: switch each on or off
-hl.bind("SUPER + ALT + D",   hl.dsp.exec_cmd("~/scripts/panels.sh autohide toggle"))   -- dock auto-hide on / off
+hl.bind("SUPER + ALT + D",   hl.dsp.exec_cmd("~/scripts/panels.sh autohide toggle"))   -- dock / bar auto-hide on / off
+hl.bind("SUPER + ALT + L",   hl.dsp.exec_cmd("~/scripts/panels.sh layout toggle"))     -- split (bar + dock) <-> one connected bar
+hl.bind("SUPER + ALT + P",   hl.dsp.exec_cmd("~/scripts/panels.sh position next"))     -- unified bar: top -> right -> bottom -> left
 hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd("~/scripts/blur.sh toggle"))              -- blur (glass) on / off for Waybar, SwayNC, Rofi
 
 -- Move focus (mainMod + arrow keys)
