@@ -1,0 +1,3127 @@
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/.gitignore dotfiles-baru1.2/.gitignore
+--- /tmp/orig/dotfiles-baru1.2/.gitignore	2026-11-27 21:17:30.000000000 +0000
++++ dotfiles-baru1.2/.gitignore	2026-11-29 18:51:41.150926091 +0000
+@@ -5,6 +5,9 @@
+ config/hypr/theme.lua
+ config/hypr/hyprlock-shape.conf
+ config/hypr/local.lua
++config/hypr/blur.lua
++config/waybar/dock-style.css
++config/waybar/dock.jsonc
+ 
+ # --- junk ---
+ __pycache__/
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/README.md dotfiles-baru1.2/README.md
+--- /tmp/orig/dotfiles-baru1.2/README.md	2026-11-26 17:13:04.000000000 +0000
++++ dotfiles-baru1.2/README.md	2026-11-30 22:38:03.501395130 +0000
+@@ -14,7 +14,7 @@
+ | Part | What it does |
+ |---|---|
+ | **Hyprland** (Lua config) | tiling compositor, keybindings, animations, window rules |
+-| **Waybar** | top bar: workspaces, prayer times, clock, battery (charging icon), volume, network, notifications |
++| **Waybar** | top bar: workspaces, prayer times, clock, battery (charging icon), volume, network, notifications; plus a macOS-style **dock** (a second Waybar instance, see *Dock* below) |
+ | **SwayNC** | notification center with volume/brightness sliders, toggles, music card, *Clear All* |
+ | **Rofi** | app launcher, power menu, Wi-Fi / Bluetooth / audio menus, wallpaper picker (supports GIFs), status popup (clock, battery, CPU, RAM and a music player with cover art) |
+ | **hyprlock** | lock screen that uses your current wallpaper |
+@@ -80,7 +80,10 @@
+ | `SUPER + A` | notification center |
+ | `SUPER + W` | wallpaper picker |
+ | `SUPER + SHIFT + W` | **switch theme: cube / capsule** |
+-| `SUPER + SHIFT + C` | **colors menu: dark / light mode** |
++| `SUPER + SHIFT + C` | **colors menu: dark / light mode, blur** |
++| `SUPER + SHIFT + B` | **blur (glass) on / off** for Waybar, the dock, SwayNC and Rofi |
++| `SUPER + SHIFT + D` | **bar / dock: switch each on or off, and dock auto-hide** |
++| `SUPER + ALT + D` | **dock auto-hide on / off** |
+ | `SUPER + M` | power menu |
+ | `SUPER + SHIFT + S` | screenshot of a region |
+ | `SUPER + S` | scratchpad workspace |
+@@ -105,14 +108,37 @@
+ | Rebuild by hand | `~/scripts/colors-apply.sh [--mode dark\|light\|toggle] [--image FILE]` |
+ | See the main colors | `python3 ~/scripts/colorgen.py --image FILE --mode dark --out /tmp/test --print` |
+ 
++### Blur
++
++`SUPER + SHIFT + B` (or the *Blur* line in the colors menu, or `~/scripts/blur.sh [on\|off\|toggle]`) turns the glass look on or off for the bar, the dock, SwayNC and Rofi. **On:** those surfaces become translucent and tinted with the wallpaper's main color, and Hyprland blurs what is behind them. **Off:** the same elements are plain solid colors again. It is remembered in `~/.cache/blur-mode`.
++
++How strong the glass is: `BLUR_ALPHA` and `BLUR_TINT` at the top of `scripts/colorgen.py`. The blur itself (size, passes) is Hyprland's `decoration.blur`. The compositor half is `~/.config/hypr/blur.lua`, which `colors-apply.sh` writes (it is not in the repo). `tools/check-contrast.py` checks that text stays readable on the glass, even on a pure white or black wallpaper.
++
+ The color menu is meant to hold every color feature: to add one, add a line (`"label|command"`) to the `ENTRIES` list in `config/rofi/launchers/colors.sh`.
+ 
++## Dock
++
++A macOS-style dock at the bottom of the screen. It is a second `waybar` process with its own config, so it can be switched on or off without touching the top bar.
++
++| What | How |
++|---|---|
++| Switch the bar / the dock on or off | `SUPER + SHIFT + D` (menu: bar, dock, auto-hide, both), or `~/scripts/panels.sh toggle bar\|dock\|both`. Only the one you pick is stopped; your choice is remembered for the next login |
++| Auto-hide | `SUPER + ALT + D`, the menu, or `~/scripts/panels.sh autohide on\|off\|toggle`. **On:** the dock is hidden and **slides up** when the mouse touches the bottom edge (middle of the screen), and **slides down** shortly after the mouse leaves; it floats over windows and takes no screen space. **Off:** always visible. Remembered; default is the `@autohide` line of `dock-apps.conf` |
++| Pinned apps | `~/.config/waybar/dock-apps.conf` (one line per app, explained inside), then `~/scripts/panels.sh restart dock` |
++| Click / middle click / right click | focus or start the app / always start a new window / close the app's windows |
++| Auto-hide style | `@autohide-style slide` (default) or `instant` in `dock-apps.conf`. *slide*: a small watcher starts the dock's Waybar when the mouse touches the bottom edge and stops it when the mouse leaves; Hyprland animates that (`hl.layer_rule` for the namespace `dock` in `hyprland.lua`, speed/curve = your `layersIn` / `layersOut` lines), so it takes a moment (Waybar's start-up) to appear. *instant*: it appears at once, without animation |
++| Running apps that are not pinned | shown after the pinned ones; the bar under an icon means the app is running |
++| Look | follows the cube / capsule theme (`dock-cube.css`, `dock-capsule.css`), dark / light mode and the blur switch |
++
++The icons are found automatically from the apps' `.desktop` files and your icon theme (`papirus-icon-theme` is a good one). Apps without an icon get a letter tile; `glyph:X` in the config draws a Nerd Font glyph.
++
+ # Customising
+ 
+ * **Monitors and per-device settings:** `~/.config/hypr/local.lua` (created by the installer, never overwritten, ignored by git). Samples are in `config/hypr/local.lua.example`. Run `hyprctl monitors` for your output names.
+ * **Wallpapers:** put images (also GIFs) in `~/walls`, sub-folders are fine, then press `SUPER + W`.
+ * **Prayer times location:** `~/.config/prayer-times.conf` (`latitude=`, `longitude=`, `method=`), or re-run the installer with `--lat/--lon/--method`.
+ * **Sizes:** the SwayNC panel scales with one number (`font-size` in `config/swaync/style-*.css`), the Rofi popups have a `width` at the top of each `.rasi`.
++* **Dock size, auto-hide default and delay, margin:** the `@size`, `@autohide`, `@autohide-delay`, `@margin` lines of `~/.config/waybar/dock-apps.conf` (then `~/scripts/panels.sh restart dock`).
+ * **Keybindings:** `config/hypr/hyprland.lua`.
+ 
+ ## Troubleshooting
+@@ -124,6 +150,8 @@
+ | Wi-Fi/Bluetooth menus do nothing | `sudo systemctl enable --now NetworkManager bluetooth` |
+ | Wallpaper does not come back after login | check that `awww` is installed and `~/scripts/restore-wallpaper.sh` is executable |
+ | Hyprland shows a config error bar | `hyprctl configerrors`; the config needs a Hyprland version with Lua support (0.55+) |
++| The dock does not appear | `~/scripts/panels.sh status`, then `~/scripts/panels.sh on dock`; run `waybar -c ~/.config/waybar/dock.jsonc -s ~/.config/waybar/dock-style.css` in a terminal to see its errors |
++| Blur does nothing | `hyprctl configerrors`; check that `~/.config/hypr/blur.lua` exists (`~/scripts/blur.sh status`) |
+ | Want your old files back | `./install.sh --restore-first` |
+ 
+ ## For the repository owner: keeping the repo in sync
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/hypr/hyprland.lua dotfiles-baru1.2/config/hypr/hyprland.lua
+--- /tmp/orig/dotfiles-baru1.2/config/hypr/hyprland.lua	2026-11-26 12:20:10.000000000 +0000
++++ dotfiles-baru1.2/config/hypr/hyprland.lua	2026-11-30 22:36:17.318292061 +0000
+@@ -30,8 +30,9 @@
+     hl.exec_cmd("awww-daemon")
+     hl.exec_cmd("~/scripts/restore-wallpaper.sh")
+ 
+-    -- Bar + notifications. The pgrep guard means nothing starts twice if you already launched them.
+-    hl.exec_cmd("pgrep -x waybar > /dev/null || waybar")
++    -- Bar + dock (two separate Waybar processes; only the ones you left switched on start, see SUPER + SHIFT + D)
++    -- and notifications. Nothing starts twice if you already launched them.
++    hl.exec_cmd("~/scripts/panels.sh start")
+     hl.exec_cmd("pgrep -x swaync > /dev/null || swaync")
+ end)
+ 
+@@ -51,6 +52,22 @@
+ end
+ 
+ -------------------------
++---- BLUR (Waybar / SwayNC / Rofi) ----
++-------------------------
++-- ~/.config/hypr/blur.lua is written by ~/scripts/colors-apply.sh (SUPER + SHIFT + B switches it on / off).
++-- A missing file simply means "blur off", so nothing is reported for that case.
++local blur_ok, blur_err = pcall(dofile, "__HOME__/.config/hypr/blur.lua")
++if not blur_ok and not tostring(blur_err):find("No such file", 1, true) then
++    hl.exec_cmd("notify-send 'Hypr blur' 'blur.lua failed to load: run ~/scripts/blur.sh off'")
++end
++
++-- Dock auto-hide: the dock's Waybar is started when the mouse touches the bottom edge and stopped when it leaves
++-- (scripts/dock.py). Starting / stopping maps / unmaps its layer, and these animations make that a slide:
++-- up from the bottom edge on appearing, back down on going. The dock's layer namespace is "dock" (its Waybar "name").
++-- Speed and curve are the layersIn / layersOut lines in the animation section above.
++hl.layer_rule({ name = "dotfiles-dock-slide", match = { namespace = "dock" }, animation = "slide bottom" })
++
++-------------------------
+ ---- WINDOW RULES ----
+ -------------------------
+ -- Ignore an app's own "maximize me" request. This rule is part of Hyprland's default Lua config;
+@@ -104,7 +121,10 @@
+ hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("pkill -x rofi || ~/.config/rofi/launchers/launcher.sh"))
+ hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("hyprshot -m region -o"))
+ hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("~/scripts/waybar.sh"))
+-hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("~/.config/rofi/launchers/colors.sh"))   -- colors menu: dark / light mode
++hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("~/.config/rofi/launchers/colors.sh"))   -- colors menu: dark / light mode, blur
++hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd("~/scripts/panels.sh menu"))              -- bar / dock: switch each on or off
++hl.bind("SUPER + ALT + D",   hl.dsp.exec_cmd("~/scripts/panels.sh autohide toggle"))   -- dock auto-hide on / off
++hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd("~/scripts/blur.sh toggle"))              -- blur (glass) on / off for Waybar, SwayNC, Rofi
+ 
+ -- Move focus (mainMod + arrow keys)
+ hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/rofi/launchers/colors.sh dotfiles-baru1.2/config/rofi/launchers/colors.sh
+--- /tmp/orig/dotfiles-baru1.2/config/rofi/launchers/colors.sh	2026-11-26 12:20:00.000000000 +0000
++++ dotfiles-baru1.2/config/rofi/launchers/colors.sh	2026-11-29 07:14:51.693479741 +0000
+@@ -1,21 +1,24 @@
+ #!/usr/bin/env bash
+-# colors.sh - rofi menu for everything about COLORS. Today: dark mode / light mode.
++# colors.sh - rofi menu for everything about COLORS. Today: dark mode / light mode, blur on / off.
+ #
+ #   colors.sh            open the menu (SUPER + SHIFT + C)
+ #   colors.sh toggle     flip dark <-> light without opening a menu
+ #   colors.sh dark       / light: set it directly
++#   colors.sh blur       flip blur on <-> off (same as SUPER + SHIFT + B)
+ #
+ # ADD A NEW COLOR FEATURE LATER: add one line to ENTRIES below, "label|command".
+ # The label is what you see in the menu, the command runs when you pick it.
+ 
+ APPLY="$HOME/scripts/colors-apply.sh"
+ STATE="$HOME/.cache/color-mode"
++BLUR_STATE="$HOME/.cache/blur-mode"
+ ROFI_THEME="$HOME/.config/rofi/styles/theme-switcher.rasi"
+ 
+ if [ $# -gt 0 ]; then
+     case "$1" in
+         toggle|dark|light) exec "$APPLY" --mode "$1" ;;
+-        *) echo "usage: colors.sh [toggle|dark|light]" >&2; exit 2 ;;
++        blur)              exec "$APPLY" --blur toggle ;;
++        *) echo "usage: colors.sh [toggle|dark|light|blur]" >&2; exit 2 ;;
+     esac
+ fi
+ 
+@@ -24,10 +27,13 @@
+ 
+ current=$(cat "$STATE" 2> /dev/null); [ "$current" = light ] || current=dark
+ mark() { [ "$1" = "$current" ] && printf '   (current)'; }
++blur_now=$(cat "$BLUR_STATE" 2> /dev/null); [ "$blur_now" = on ] || blur_now=off
++if [ "$blur_now" = on ]; then blur_label="Blur: on   (turn off)"; else blur_label="Blur: off   (turn on)"; fi
+ 
+ ENTRIES=(
+     "󰖔  Dark mode$(mark dark)|$APPLY --mode dark"
+     "󰖨  Light mode$(mark light)|$APPLY --mode light"
++    "󰂵  ${blur_label}|$APPLY --blur toggle"
+     # new features go here, for example:
+     # "Something else|$HOME/scripts/something.sh"
+ )
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/rofi/launchers/status.sh dotfiles-baru1.2/config/rofi/launchers/status.sh
+--- /tmp/orig/dotfiles-baru1.2/config/rofi/launchers/status.sh	2026-11-26 05:29:12.000000000 +0000
++++ dotfiles-baru1.2/config/rofi/launchers/status.sh	2026-11-29 18:51:19.904534573 +0000
+@@ -27,19 +27,19 @@
+ DIM=${COLOR_DIM:-#4d4d4d}
+ MUTED=${COLOR_MUTED:-#9a9a9a}
+ DANGER=${COLOR_DANGER:-#f7768e}
+-SEGMENTS=6        # bar length in the battery / RAM / CPU cells
+-PSEGMENTS=10      # bar length of the music progress bar
+-TITLE_WIDTH=20    # characters shown for title / artist (also sets the width of the right panel)
+-WIDTH_WITH_COVER=830    # popup width (px) while a player with cover art is active
+-WIDTH_WITH_PLAYER=730   # popup width (px) while a player without cover art is active
+-WIDTH_NO_PLAYER=480     # popup width (px) when there is no player (left panel only)
++SEGMENTS=4        # bar length in the battery / RAM / CPU cells
++PSEGMENTS=7       # bar length of the music progress bar
++TITLE_WIDTH=15    # characters shown for title / artist (also sets the width of the right panel)
++WIDTH_WITH_COVER=555    # popup width (px) while a player with cover art is active
++WIDTH_WITH_PLAYER=475   # popup width (px) while a player without cover art is active
++WIDTH_NO_PLAYER=335     # popup width (px) when there is no player (left panel only)
+ COVER_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/status-cover"   # downloaded/resized covers are cached here
+-COVER_SIZE=200          # cached cover size (px, square); the popup scales it down
++COVER_SIZE=128          # cached cover size (px, square); the popup scales it down
+ 
+ # --- Distance from the top of the screen (px): below Waybar when it is running ---
+ GAP_WITH_BAR=52
+ GAP_NO_BAR=12
+-if pgrep -x waybar > /dev/null; then Y_OFFSET=$GAP_WITH_BAR; else Y_OFFSET=$GAP_NO_BAR; fi
++if "$HOME/scripts/panels.sh" running bar; then Y_OFFSET=$GAP_WITH_BAR; else Y_OFFSET=$GAP_NO_BAR; fi
+ 
+ # bar <percent> <color> [segments]  ->  pango markup: filled part in <color>, rest dim
+ bar() {
+@@ -104,7 +104,7 @@
+ # ===================== LEFT PANEL =====================
+ TIME=$(date '+%H:%M')
+ DATE=$(date '+%a, %d %b')
+-DATETIME="󰥔  <b>$TIME</b>        󰃭  $DATE"
++DATETIME="󰥔  <b>$TIME</b>    󰃭  $DATE"
+ 
+ BAT_CAP=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -n1)
+ BAT_STAT=$(cat /sys/class/power_supply/BAT*/status 2>/dev/null | head -n1)
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/rofi/launchers/wall-changer.sh dotfiles-baru1.2/config/rofi/launchers/wall-changer.sh
+--- /tmp/orig/dotfiles-baru1.2/config/rofi/launchers/wall-changer.sh	2026-11-27 04:46:48.000000000 +0000
++++ dotfiles-baru1.2/config/rofi/launchers/wall-changer.sh	2026-11-29 07:15:14.026536007 +0000
+@@ -81,16 +81,6 @@
+ WALLPAPER_PATH="${IMG_FILES[$SELECTED_INDEX]}"
+ SELECTED_NAME=$(basename "$WALLPAPER_PATH")
+ 
+-# Reload warna ke Waybar & SwayNC (cuma kalau lagi jalan, tidak dinyalakan paksa)
+-reload_bars() {
+-    # Waybar: SIGUSR2 = reload CSS + warna tanpa restart
+-    pgrep -x waybar > /dev/null && pkill -SIGUSR2 waybar
+-    # SwayNC: reload CSS supaya @import colors-waybar.css (pywal) terbaca ulang
+-    pgrep -x swaync > /dev/null && swaync-client --reload-css
+-    # kitty: SIGUSR1 = reload kitty.conf (which includes the new wal colors) in every running instance
+-    pgrep -x kitty > /dev/null && pkill -USR1 -x kitty
+-}
+-
+ # Executing wallpaper change using the new command: awww img
+ if AWWW_ERR=$(awww img "$WALLPAPER_PATH" -t random 2>&1); then
+     # Remember the wallpaper: restore-wallpaper.sh re-applies it at login and the color menu (SUPER + SHIFT + C) uses it
+@@ -99,11 +89,11 @@
+     if [ "${#IM[@]}" -gt 0 ]; then
+         ( "${IM[@]}" "${WALLPAPER_PATH}[0]" -auto-orient -resize "1920x1080^" "$HYPRLOCK_CACHE" 2>>"$LOG" ) &
+     fi
+-    # New colors from the DOMINANT colors of this wallpaper, in the dark/light mode you chose last
++    # New colors from the DOMINANT colors of this wallpaper, in the dark/light mode and blur setting you chose last
+     # (colorgen.py also reads GIFs: it uses their first frame). Falls back to pywal if that fails.
+-    "$HOME/scripts/colors-apply.sh" --image "$WALLPAPER_PATH" --no-reload
+-    reload_bars
+-    command -v pywalfox > /dev/null \&\& pywalfox update
++    # colors-apply.sh also reloads Waybar, SwayNC, kitty and pywalfox, so nothing else is needed here.
++    # (this replaces reload_bars() and a pywalfox line whose "&&" had been typed as "\&\&", which never ran)
++    "$HOME/scripts/colors-apply.sh" --image "$WALLPAPER_PATH" --quiet
+     notify-send "Wallpaper Changed" "${SELECTED_NAME} applied successfully."
+ else
+     notify-send "Wallpaper Changed" "Failed to Change: $AWWW_ERR"
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/rofi/shared/roles.rasi dotfiles-baru1.2/config/rofi/shared/roles.rasi
+--- /tmp/orig/dotfiles-baru1.2/config/rofi/shared/roles.rasi	1970-01-01 00:00:00.000000000 +0000
++++ dotfiles-baru1.2/config/rofi/shared/roles.rasi	2026-11-29 07:16:12.554056426 +0000
+@@ -0,0 +1,46 @@
++/* =====================================================================
++ * Rofi color ROLES - the one place that maps the generated color tokens to the names the
++ * launcher / power-menu / color (wifi, bluetooth, audio) styles use.
++ *
++ * Tokens come from ~/.cache/wal/colors-rofi-dark.rasi (made by scripts/colorgen.py from the DOMINANT
++ * colors of the wallpaper, for the current dark/light mode and blur setting). Nothing in here is a fixed color,
++ * so every style that imports this file follows the wallpaper. Import it AFTER the colors file.
++ *
++ * Every text/background pair below is a tonal pair of the same palette (>= 6:1 contrast in both modes,
++ * checked by tools/check-contrast.py). Rows:  normal = transparent (the panel shows through)
++ *   selected = primary / on-primary          (clearly visible in dark AND light mode)
++ *   active   = secondary-container           (e.g. the connected wifi / current audio device)
++ *   urgent   = error-container
++ *   selected + active = tertiary, selected + urgent = error
++ * ui-panel / ui-card are solid colors, or translucent glass when blur is on.
++ * ===================================================================== */
++* {
++    border-colour:               var(outline);
++    handle-colour:               var(primary);
++    background-colour:           var(ui-panel);
++    background-colour2:          var(ui-card);
++    foreground-colour:           var(on-surface);
++    alternate-background:        var(ui-card);
++
++    normal-background:           transparent;
++    normal-foreground:           var(on-surface);
++    alternate-normal-background: transparent;
++    alternate-normal-foreground: var(on-surface);
++
++    urgent-background:           var(error-container);
++    urgent-foreground:           var(on-error-container);
++    alternate-urgent-background: var(error-container);
++    alternate-urgent-foreground: var(on-error-container);
++
++    active-background:           var(secondary-container);
++    active-foreground:           var(on-secondary-container);
++    alternate-active-background: var(secondary-container);
++    alternate-active-foreground: var(on-secondary-container);
++
++    selected-normal-background:  var(primary);
++    selected-normal-foreground:  var(on-primary);
++    selected-urgent-background:  var(error);
++    selected-urgent-foreground:  var(on-error);
++    selected-active-background:  var(tertiary);
++    selected-active-foreground:  var(on-tertiary);
++}
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/rofi/styles/color.rasi dotfiles-baru1.2/config/rofi/styles/color.rasi
+--- /tmp/orig/dotfiles-baru1.2/config/rofi/styles/color.rasi	2026-11-26 05:29:12.000000000 +0000
++++ dotfiles-baru1.2/config/rofi/styles/color.rasi	2026-11-29 07:16:12.569081998 +0000
+@@ -23,32 +23,7 @@
+ @import                          "~/.config/rofi/shared/fonts.rasi"
+ @import                          "~/.cache/wal/colors-rofi-dark.rasi"
+ 
+-* {
+-    border-colour:               var(primary);
+-    handle-colour:               var(selected);
+-    background-colour:           var(on-primary-fixed);
+-    background-colour2:           var(on-primary);
+-    foreground-colour:           var(foreground);
+-    alternate-background:        var(on-primary-fixed);
+-    normal-background:           var(on-primary-fixed);
+-    normal-foreground:           var(foreground);
+-    urgent-background:           var(urgent);
+-    urgent-foreground:           var(background);
+-    active-background:           var(active);
+-    active-foreground:           var(background);
+-    selected-normal-background:  var(primary);
+-    selected-normal-foreground:  var(background);
+-    selected-urgent-background:  var(active);
+-    selected-urgent-foreground:  var(background);
+-    selected-active-background:  var(urgent);
+-    selected-active-foreground:  var(background);
+-    alternate-normal-background: var(on-primary-fixed);
+-    alternate-normal-foreground: var(foreground);
+-    alternate-urgent-background: var(urgent);
+-    alternate-urgent-foreground: var(background);
+-    alternate-active-background: var(active);
+-    alternate-active-foreground: var(background);
+-}
++@import                          "~/.config/rofi/shared/roles.rasi"
+ 
+ /*****----- Main Window -----*****/
+ window {
+@@ -63,12 +38,12 @@
+     enabled:                     true;
+     margin:                      0px; 
+     padding:                     0px;
+-    border:                      0px solid;
++    border:                      1px solid;
+     border-radius:               20px 20px 20px 20px;
+     border-color:                @border-colour;
+     cursor:                      "default";
+     /* Backgroud Colors */
+-    background-color:            @urgent-foreground;
++    background-color:            @background-colour;
+     /* Backgroud Image */
+     //background-image:          url("/path/to/image.png", none);
+     /* Simple Linear Gradient */
+@@ -197,7 +172,7 @@
+     cursor:                      pointer;
+ }
+ element normal.normal {
+-    background-color:            var(background);
++    background-color:            var(normal-background);
+     text-color:                  var(normal-foreground);
+ }
+ element normal.urgent {
+@@ -207,14 +182,12 @@
+ element normal.active {
+     background-color:            var(active-background);
+     text-color:                  var(active-foreground);
+-        border:                      10px solid;
+-    border-color:                var(background);
++    border:                      10px solid;
++    border-color:                transparent;
+ }
+ element selected.normal {
+-    background-color:            var(selected);
++    background-color:            var(selected-normal-background);
+     text-color:                  var(selected-normal-foreground);
+-    border:                      1px solid;
+-    border-color:                var(background);
+ }
+ element selected.urgent {
+     background-color:            var(selected-urgent-background);
+@@ -225,7 +198,7 @@
+     text-color:                  var(selected-active-foreground);
+ }
+ element alternate.normal {
+-    background-color:            var(background);
++    background-color:            var(alternate-normal-background);
+     text-color:                  var(alternate-normal-foreground);
+ }
+ element alternate.urgent {
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/rofi/styles/dynamic_island-capsule.rasi dotfiles-baru1.2/config/rofi/styles/dynamic_island-capsule.rasi
+--- /tmp/orig/dotfiles-baru1.2/config/rofi/styles/dynamic_island-capsule.rasi	2026-11-26 05:29:12.000000000 +0000
++++ dotfiles-baru1.2/config/rofi/styles/dynamic_island-capsule.rasi	2026-11-29 12:26:50.242813545 +0000
+@@ -10,35 +10,35 @@
+ 
+ configuration {
+     show-icons: false;
+-    font: "JetBrainsMono Nerd Font 11";
++    font: "JetBrainsMono Nerd Font 9";
+ }
+ 
+ * {
+-    bg:      @surface;
++    bg:      @ui-panel;
+     fg:      @on-surface;
+     fg-soft: @on-surface-variant;
+     line:    @outline;
+-    cell:    @surface-container-high;
+-    pick:    @primary-container;
+-    pick-fg: @on-primary-container;
++    cell:    @ui-card;
++    pick:    @primary;
++    pick-fg: @on-primary;
+ }
+ 
+ window {
+     location:         north;
+     anchor:           north;
+     y-offset:         52px;   /* used when Waybar is running; status.sh lowers it when it is not */
+-    width:            760px;
++    width:            500px;
+     background-color: @bg;
+     border:           1px solid;
+     border-color:     @line;
+-    border-radius:    28px;
+-    padding:          6px;
++    border-radius:    20px;
++    padding:          4px;
+ }
+ 
+ mainbox {
+     orientation:      horizontal;
+     background-color: transparent;
+-    spacing:          6px;
++    spacing:          4px;
+     children:         [ leftbox, rightbox ];
+ }
+ 
+@@ -47,7 +47,7 @@
+     orientation:      vertical;
+     expand:           true;
+     background-color: transparent;
+-    spacing:          5px;
++    spacing:          3px;
+     children:         [ textbox-datetime, cellsbox ];
+ }
+ 
+@@ -55,7 +55,7 @@
+     orientation:      horizontal;
+     expand:           true;
+     background-color: transparent;
+-    spacing:          5px;
++    spacing:          3px;
+     children:         [ textbox-bat, textbox-ram, textbox-cpu ];
+ }
+ 
+@@ -63,8 +63,8 @@
+     expand:           true;
+     background-color: @cell;
+     text-color:       @fg;
+-    border-radius:    18px;
+-    padding:          8px;
++    border-radius:    13px;
++    padding:          5px;
+     horizontal-align: 0.5;
+     vertical-align:   0.5;
+     markup:           true;
+@@ -74,8 +74,8 @@
+     expand:           true;
+     background-color: @cell;
+     text-color:       @fg;
+-    border-radius:    18px;
+-    padding:          8px 6px;
++    border-radius:    13px;
++    padding:          5px 3px;
+     horizontal-align: 0.5;
+     vertical-align:   0.5;
+     markup:           true;
+@@ -86,17 +86,17 @@
+     orientation:      horizontal;
+     expand:           false;
+     background-color: @cell;
+-    border-radius:    18px;
+-    padding:          8px 10px;
+-    spacing:          10px;
++    border-radius:    13px;
++    padding:          5px 8px;
++    spacing:          7px;
+     children:         [ icon-cover, infobox ];
+ }
+ 
+ /* Cover art: the file is set by status.sh; hidden when there is no cover */
+ icon-cover {
+     expand:           false;
+-    size:             104px;
+-    border-radius:    14px;
++    size:             68px;
++    border-radius:    10px;
+     vertical-align:   0.5;
+     horizontal-align: 0.0;
+ }
+@@ -105,7 +105,7 @@
+     orientation:      vertical;
+     expand:           false;
+     background-color: transparent;
+-    spacing:          3px;
++    spacing:          1px;
+     children:         [ textbox-title, textbox-artist, textbox-progress, listview ];
+ }
+ 
+@@ -126,15 +126,15 @@
+     fixed-height:     true;
+     layout:           vertical;
+     scrollbar:        false;
+-    spacing:          4px;
+-    margin:           4px 0px 0px 0px;
++    spacing:          3px;
++    margin:           2px 0px 0px 0px;
+ }
+ 
+ element {
+     background-color: transparent;
+     text-color:       @fg;
+-    border-radius:    14px;
+-    padding:          6px;
++    border-radius:    10px;
++    padding:          3px;
+ }
+ 
+ element normal.normal {
+@@ -155,7 +155,7 @@
+ element-text {
+     background-color: transparent;
+     text-color:       inherit;
+-    font:             "JetBrainsMono Nerd Font 14";
++    font:             "JetBrainsMono Nerd Font 11";
+     horizontal-align: 0.5;
+     vertical-align:   0.5;
+ }
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/rofi/styles/dynamic_island-cube.rasi dotfiles-baru1.2/config/rofi/styles/dynamic_island-cube.rasi
+--- /tmp/orig/dotfiles-baru1.2/config/rofi/styles/dynamic_island-cube.rasi	2026-11-26 05:29:12.000000000 +0000
++++ dotfiles-baru1.2/config/rofi/styles/dynamic_island-cube.rasi	2026-11-29 12:26:50.243523055 +0000
+@@ -10,35 +10,35 @@
+ 
+ configuration {
+     show-icons: false;
+-    font: "JetBrainsMono Nerd Font 11";
++    font: "JetBrainsMono Nerd Font 9";
+ }
+ 
+ * {
+-    bg:      @surface;
++    bg:      @ui-panel;
+     fg:      @on-surface;
+     fg-soft: @on-surface-variant;
+     line:    @outline;
+-    cell:    @surface-container-high;
+-    pick:    @primary-container;
+-    pick-fg: @on-primary-container;
++    cell:    @ui-card;
++    pick:    @primary;
++    pick-fg: @on-primary;
+ }
+ 
+ window {
+     location:         north;
+     anchor:           north;
+     y-offset:         52px;   /* used when Waybar is running; status.sh lowers it when it is not */
+-    width:            760px;
++    width:            500px;
+     background-color: @bg;
+     border:           1px solid;
+     border-color:     @line;
+     border-radius:    4px;
+-    padding:          6px;
++    padding:          4px;
+ }
+ 
+ mainbox {
+     orientation:      horizontal;
+     background-color: transparent;
+-    spacing:          6px;
++    spacing:          4px;
+     children:         [ leftbox, rightbox ];
+ }
+ 
+@@ -47,7 +47,7 @@
+     orientation:      vertical;
+     expand:           true;
+     background-color: transparent;
+-    spacing:          5px;
++    spacing:          3px;
+     children:         [ textbox-datetime, cellsbox ];
+ }
+ 
+@@ -55,7 +55,7 @@
+     orientation:      horizontal;
+     expand:           true;
+     background-color: transparent;
+-    spacing:          5px;
++    spacing:          3px;
+     children:         [ textbox-bat, textbox-ram, textbox-cpu ];
+ }
+ 
+@@ -64,7 +64,7 @@
+     background-color: @cell;
+     text-color:       @fg;
+     border-radius:    2px;
+-    padding:          8px;
++    padding:          5px;
+     horizontal-align: 0.5;
+     vertical-align:   0.5;
+     markup:           true;
+@@ -75,7 +75,7 @@
+     background-color: @cell;
+     text-color:       @fg;
+     border-radius:    2px;
+-    padding:          8px 6px;
++    padding:          5px 3px;
+     horizontal-align: 0.5;
+     vertical-align:   0.5;
+     markup:           true;
+@@ -87,15 +87,15 @@
+     expand:           false;
+     background-color: @cell;
+     border-radius:    2px;
+-    padding:          8px 10px;
+-    spacing:          10px;
++    padding:          5px 8px;
++    spacing:          7px;
+     children:         [ icon-cover, infobox ];
+ }
+ 
+ /* Cover art: the file is set by status.sh; hidden when there is no cover */
+ icon-cover {
+     expand:           false;
+-    size:             104px;
++    size:             68px;
+     border-radius:    2px;
+     vertical-align:   0.5;
+     horizontal-align: 0.0;
+@@ -105,7 +105,7 @@
+     orientation:      vertical;
+     expand:           false;
+     background-color: transparent;
+-    spacing:          3px;
++    spacing:          1px;
+     children:         [ textbox-title, textbox-artist, textbox-progress, listview ];
+ }
+ 
+@@ -126,15 +126,15 @@
+     fixed-height:     true;
+     layout:           vertical;
+     scrollbar:        false;
+-    spacing:          4px;
+-    margin:           4px 0px 0px 0px;
++    spacing:          3px;
++    margin:           2px 0px 0px 0px;
+ }
+ 
+ element {
+     background-color: transparent;
+     text-color:       @fg;
+     border-radius:    2px;
+-    padding:          6px;
++    padding:          3px;
+ }
+ 
+ element normal.normal {
+@@ -155,7 +155,7 @@
+ element-text {
+     background-color: transparent;
+     text-color:       inherit;
+-    font:             "JetBrainsMono Nerd Font 14";
++    font:             "JetBrainsMono Nerd Font 11";
+     horizontal-align: 0.5;
+     vertical-align:   0.5;
+ }
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/rofi/styles/launcher.rasi dotfiles-baru1.2/config/rofi/styles/launcher.rasi
+--- /tmp/orig/dotfiles-baru1.2/config/rofi/styles/launcher.rasi	2026-11-26 05:29:12.000000000 +0000
++++ dotfiles-baru1.2/config/rofi/styles/launcher.rasi	2026-11-29 07:16:12.568738866 +0000
+@@ -23,31 +23,7 @@
+ @import                          "shared/fonts.rasi"
+ @import                          "~/.cache/wal/colors-rofi-dark.rasi"
+ 
+-* {
+-    border-colour:               var(selected);
+-    handle-colour:               var(foreground);
+-    background-colour:           var(background);
+-    foreground-colour:           var(foreground);
+-    alternate-background:        var(background-alt);
+-    normal-background:           var(background);
+-    normal-foreground:           var(foreground);
+-    urgent-background:           var(urgent);
+-    urgent-foreground:           var(background);
+-    active-background:           var(active);
+-    active-foreground:           var(background);
+-    selected-normal-background:  var(selected);
+-    selected-normal-foreground:  var(background);
+-    selected-urgent-background:  var(active);
+-    selected-urgent-foreground:  var(background);
+-    selected-active-background:  var(urgent);
+-    selected-active-foreground:  var(background);
+-    alternate-normal-background: var(background);
+-    alternate-normal-foreground: var(foreground);
+-    alternate-urgent-background: var(urgent);
+-    alternate-urgent-foreground: var(background);
+-    alternate-active-background: var(active);
+-    alternate-active-foreground: var(background);
+-}
++@import                          "~/.config/rofi/shared/roles.rasi"
+ 
+ /*****----- Main Window -----*****/
+ window {
+@@ -64,7 +40,7 @@
+     enabled:                     true;
+     margin:                      0px;
+     padding:                     0px;
+-    border:                      0px solid;
++    border:                      1px solid;
+     border-radius:               8px;
+     border-color:                @border-colour;
+     cursor:                      "default";
+@@ -110,7 +86,7 @@
+ prompt {
+     enabled:                     true;
+     background-color:            inherit;
+-    text-color:                  inherit;
++    text-color:                  var(primary);
+ }
+ textbox-prompt-colon {
+     enabled:                     true;
+@@ -208,8 +184,8 @@
+     text-color:                  var(active-foreground);
+ }
+ element selected.normal {
+-    background-color:            var(normal-foreground);
+-    text-color:                  var(normal-background);
++    background-color:            var(selected-normal-background);
++    text-color:                  var(selected-normal-foreground);
+ }
+ element selected.urgent {
+     background-color:            var(selected-urgent-background);
+@@ -268,8 +244,8 @@
+     cursor:                      pointer;
+ }
+ button selected {
+-    background-color:            var(normal-foreground);
+-    text-color:                  var(normal-background);
++    background-color:            var(selected-normal-background);
++    text-color:                  var(selected-normal-foreground);
+ }
+ 
+ /*****----- Message -----*****/
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/rofi/styles/power-menu.rasi dotfiles-baru1.2/config/rofi/styles/power-menu.rasi
+--- /tmp/orig/dotfiles-baru1.2/config/rofi/styles/power-menu.rasi	2026-11-26 05:29:12.000000000 +0000
++++ dotfiles-baru1.2/config/rofi/styles/power-menu.rasi	2026-11-29 07:16:21.410470583 +0000
+@@ -79,15 +79,15 @@
+     str:                         "";
+     padding:                     12px 16px;
+     border-radius:               0px;
+-    background-color:            @urgent;
+-    text-color:                  @background;
++    background-color:            @error;
++    text-color:                  @on-error;
+ }
+ prompt {
+     enabled:                     true;
+     padding:                     12px;
+     border-radius:               0px;
+-    background-color:            @active;
+-    text-color:                  @background;
++    background-color:            @primary;
++    text-color:                  @on-primary;
+ }
+ 
+ /*****----- Message -----*****/
+@@ -98,7 +98,7 @@
+     border:                      0px solid;
+     border-radius:               15px;
+     border-color:                @selected;
+-    background-color:            @background-alt;
++    background-color:            @ui-card;
+     text-color:                  @foreground;
+ }
+ textbox {
+@@ -115,7 +115,7 @@
+     border:                      0px solid;
+     border-radius:               0px;
+     border-color:                @selected;
+-    background-color:            @background;
++    background-color:            @ui-panel;
+     text-color:                  @foreground;
+ }
+ 
+@@ -152,7 +152,7 @@
+     border:                      0px solid;
+     border-radius:               20px;
+     border-color:                @selected;
+-    background-color:            @background-alt;
++    background-color:            @ui-card;
+     text-color:                  @foreground;
+     cursor:                      pointer;
+ }
+@@ -165,8 +165,8 @@
+     horizontal-align:            0.5;
+ }
+ element selected.normal {
+-    background-color:            var(selected);
+-    text-color:                  var(background);
++    background-color:            var(primary);
++    text-color:                  var(on-primary);
+ }
+ 
+ /* shape switch (cube/capsule) - harus paling bawah */
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/rofi/styles/theme-switcher.rasi dotfiles-baru1.2/config/rofi/styles/theme-switcher.rasi
+--- /tmp/orig/dotfiles-baru1.2/config/rofi/styles/theme-switcher.rasi	2026-11-26 05:29:12.000000000 +0000
++++ dotfiles-baru1.2/config/rofi/styles/theme-switcher.rasi	2026-11-30 00:20:06.542297677 +0000
+@@ -13,7 +13,7 @@
+ }
+ 
+ * {
+-    bg:        @surface;
++    bg:        @ui-panel;
+     fg:        @on-surface;
+     sel-bg:    @primary;
+     sel-fg:    @on-primary;
+@@ -64,7 +64,7 @@
+ 
+ listview {
+     background-color: transparent;
+-    lines:            3;
++    lines:            4;
+     columns:          1;
+     fixed-height:     false;
+     scrollbar:        false;
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/rofi/styles/wall-picker-capsule.rasi dotfiles-baru1.2/config/rofi/styles/wall-picker-capsule.rasi
+--- /tmp/orig/dotfiles-baru1.2/config/rofi/styles/wall-picker-capsule.rasi	2026-11-26 05:29:12.000000000 +0000
++++ dotfiles-baru1.2/config/rofi/styles/wall-picker-capsule.rasi	2026-11-29 07:16:21.428055926 +0000
+@@ -14,13 +14,13 @@
+ }
+ 
+ * {
+-    bg:      @surface;
++    bg:      @ui-panel;
+     fg:      @on-surface;
+     fg-soft: @on-surface-variant;
+     line:    @outline;
+-    cell:    @surface-container-high;
+-    pick:    @primary-container;
+-    pick-fg: @on-primary-container;
++    cell:    @ui-card;
++    pick:    @primary;
++    pick-fg: @on-primary;
+ }
+ 
+ window {
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/rofi/styles/wall-picker-cube.rasi dotfiles-baru1.2/config/rofi/styles/wall-picker-cube.rasi
+--- /tmp/orig/dotfiles-baru1.2/config/rofi/styles/wall-picker-cube.rasi	2026-11-26 05:29:12.000000000 +0000
++++ dotfiles-baru1.2/config/rofi/styles/wall-picker-cube.rasi	2026-11-29 07:16:21.428324669 +0000
+@@ -14,13 +14,13 @@
+ }
+ 
+ * {
+-    bg:      @surface;
++    bg:      @ui-panel;
+     fg:      @on-surface;
+     fg-soft: @on-surface-variant;
+     line:    @outline;
+-    cell:    @surface-container-high;
+-    pick:    @primary-container;
+-    pick-fg: @on-primary-container;
++    cell:    @ui-card;
++    pick:    @primary;
++    pick-fg: @on-primary;
+ }
+ 
+ window {
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/swaync/config.json dotfiles-baru1.2/config/swaync/config.json
+--- /tmp/orig/dotfiles-baru1.2/config/swaync/config.json	2026-11-27 21:17:30.000000000 +0000
++++ dotfiles-baru1.2/config/swaync/config.json	2026-11-29 12:26:38.858645064 +0000
+@@ -53,8 +53,9 @@
+       "clear-all-button": true
+     },
+     "mpris": {
+-      "image-size": 48,
+-      "image-radius": 6
++      "image-size": 56,
++      "image-radius": 6,
++      "show-album-art": "when-available"
+     },
+     "volume": {
+       "label": "󰕾"
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/swaync/style-capsule.css dotfiles-baru1.2/config/swaync/style-capsule.css
+--- /tmp/orig/dotfiles-baru1.2/config/swaync/style-capsule.css	2026-11-26 05:29:12.000000000 +0000
++++ dotfiles-baru1.2/config/swaync/style-capsule.css	2026-11-29 12:26:38.856487123 +0000
+@@ -10,10 +10,13 @@
+ 
+ @import url('__HOME__/.cache/wal/colors-waybar.css');
+ 
+-@define-color cc-bg         @surface;
++/* ui-panel / ui-card / ui-card-hover come from colorgen.py: solid colors, or translucent glass tinted by the
++ * wallpaper when blur is on (SUPER + SHIFT + B). Hyprland blurs the layers "swaync-control-center" and
++ * "swaync-notification-window" (see ~/.config/hypr/blur.lua). */
++@define-color cc-bg         @ui-panel;
+ @define-color cc-fg         @on-surface;
+-@define-color cc-card       @surface-container-high;
+-@define-color cc-card-hover @surface-container-highest;
++@define-color cc-card       @ui-card;
++@define-color cc-card-hover @ui-card-hover;
+ @define-color cc-shadow     mix(@surface, @on-surface, 0.38);
+ @define-color cc-muted      @on-surface-variant;
+ @define-color cc-accent     @primary;
+@@ -277,7 +280,13 @@
+ .notification-action > button:hover { background: @cc-accent; color: @cc-on-accent; }
+ 
+ /* =====================================================================
+- * MEDIA PLAYER (MPRIS)
++ * MEDIA PLAYER (MPRIS) - compact, same look as the Rofi status popup:
++ *   [cover]  Title (bold)            small cover on the left, title + artist,
++ *            Artist (muted)          prev / PLAY / next buttons, Play as an accent pill.
++ * SwayNC (GTK4 versions) draws a second layer, ".mpris-background": the album cover scaled to the WHOLE
++ * player and blurred. That is the big black banner; background-image on the player cannot remove it, so
++ * the layer itself is hidden. If your SwayNC is older and has no such layer, the rule simply does nothing.
++ * To inspect the real widget tree on your machine:  GTK_DEBUG=interactive swaync
+  * ===================================================================== */
+ .widget-mpris {
+   background: transparent;
+@@ -286,37 +295,72 @@
+   margin: .15em .3em .45em .18em;
+ }
+ 
+-/* Small opaque card: it covers the big blurred album-art background that SwayNC draws
+- * behind the player, so only a compact box remains: cover + title + artist + controls. */
++.widget-mpris .mpris-background,
++.widget-mpris-player .mpris-background,
++.mpris-background {
++  opacity: 0;
++  background-image: none;
++  min-width: 0;
++  min-height: 0;
++}
++
++/* the card: one small solid / glass block, like the other widgets */
+ .widget-mpris .widget-mpris-player,
+ .widget-mpris-player {
+   background: @cc-card;
+   background-image: none;
+   border-radius: 12px;
+   box-shadow: 2px 2px 0 0 @cc-shadow;
+-  padding: .45em .7em;
++  padding: .4em .6em;
++  margin: 0;
++}
++
++/* the dark overlay SwayNC puts over the cover: make it transparent, the card above already has the color */
++.widget-mpris-player .mpris-overlay,
++.mpris-overlay {
++  background: transparent;
++  background-color: transparent;
++  padding: 0;
+   margin: 0;
+ }
+ 
++/* small cover, left (size is set with -gtk-icon-size; also see "mpris" in config.json) */
+ .widget-mpris-album-art {
+-  -gtk-icon-size: 48px;                /* cover size (newer SwayNC reads it from CSS) */
+-  border-radius: 14px;
+-  margin-right: .6em;
++  -gtk-icon-size: 56px;
++  border-radius: 10px;
++  box-shadow: none;
++  margin: 0 .6em 0 0;
+ }
+ 
+-.widget-mpris-title    { font-weight: 800; color: @cc-fg; font-size: 1em; }
+-.widget-mpris-subtitle { color: @cc-muted; font-size: .85em; }
++.widget-mpris-title    { font-weight: 800; color: @cc-fg; font-size: .95em; }
++.widget-mpris-subtitle { color: @cc-muted; font-size: .8em; }
+ 
++/* buttons: round, quiet; accent on hover */
+ .widget-mpris-player button {
+   background: transparent;
+   color: @cc-fg;
+   border-radius: 50%;
+-  min-width: 1.8em;
+-  min-height: 1.8em;
++  min-width: 1.7em;
++  min-height: 1.7em;
+   padding: 0;
++  margin: 0 .1em;
+ }
+-.widget-mpris-player button label { font-size: 1.15em; }
++.widget-mpris-player button label,
++.widget-mpris-player button image { font-size: 1em; -gtk-icon-size: 1em; }
+ .widget-mpris-player button:hover { background: @cc-accent; color: @cc-on-accent; }
++.widget-mpris-player button:disabled { opacity: .45; }
++
++/* PLAY / PAUSE = the 2nd button (previous, PLAY, next): accent pill, like the selected button in the Rofi popup.
++ * If the highlight lands on a different button on your SwayNC version, change the number or delete this block. */
++.widget-mpris-player button:nth-child(2) {
++  background: @cc-accent;
++  color: @cc-on-accent;
++  min-width: 2.4em;
++}
++.widget-mpris-player button:nth-child(2):hover {
++  background: @cc-card-hover;
++  color: @cc-fg;
++}
+ 
+ /* =====================================================================
+  * VOLUME & BRIGHTNESS SLIDERS
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/swaync/style-cube.css dotfiles-baru1.2/config/swaync/style-cube.css
+--- /tmp/orig/dotfiles-baru1.2/config/swaync/style-cube.css	2026-11-26 05:29:12.000000000 +0000
++++ dotfiles-baru1.2/config/swaync/style-cube.css	2026-11-29 12:26:38.857127787 +0000
+@@ -10,10 +10,13 @@
+ 
+ @import url('__HOME__/.cache/wal/colors-waybar.css');
+ 
+-@define-color cc-bg         @surface;
++/* ui-panel / ui-card / ui-card-hover come from colorgen.py: solid colors, or translucent glass tinted by the
++ * wallpaper when blur is on (SUPER + SHIFT + B). Hyprland blurs the layers "swaync-control-center" and
++ * "swaync-notification-window" (see ~/.config/hypr/blur.lua). */
++@define-color cc-bg         @ui-panel;
+ @define-color cc-fg         @on-surface;
+-@define-color cc-card       @surface-container-high;
+-@define-color cc-card-hover @surface-container-highest;
++@define-color cc-card       @ui-card;
++@define-color cc-card-hover @ui-card-hover;
+ @define-color cc-shadow     mix(@surface, @on-surface, 0.38);
+ @define-color cc-muted      @on-surface-variant;
+ @define-color cc-accent     @primary;
+@@ -277,7 +280,13 @@
+ .notification-action > button:hover { background: @cc-accent; color: @cc-on-accent; }
+ 
+ /* =====================================================================
+- * MEDIA PLAYER (MPRIS)
++ * MEDIA PLAYER (MPRIS) - compact, same look as the Rofi status popup:
++ *   [cover]  Title (bold)            small cover on the left, title + artist,
++ *            Artist (muted)          prev / PLAY / next buttons, Play as an accent pill.
++ * SwayNC (GTK4 versions) draws a second layer, ".mpris-background": the album cover scaled to the WHOLE
++ * player and blurred. That is the big black banner; background-image on the player cannot remove it, so
++ * the layer itself is hidden. If your SwayNC is older and has no such layer, the rule simply does nothing.
++ * To inspect the real widget tree on your machine:  GTK_DEBUG=interactive swaync
+  * ===================================================================== */
+ .widget-mpris {
+   background: transparent;
+@@ -286,37 +295,72 @@
+   margin: .15em .3em .45em .18em;
+ }
+ 
+-/* Small opaque card: it covers the big blurred album-art background that SwayNC draws
+- * behind the player, so only a compact box remains: cover + title + artist + controls. */
++.widget-mpris .mpris-background,
++.widget-mpris-player .mpris-background,
++.mpris-background {
++  opacity: 0;
++  background-image: none;
++  min-width: 0;
++  min-height: 0;
++}
++
++/* the card: one small solid / glass block, like the other widgets */
+ .widget-mpris .widget-mpris-player,
+ .widget-mpris-player {
+   background: @cc-card;
+   background-image: none;
+   border-radius: 0px;
+   box-shadow: 2px 2px 0 0 @cc-shadow;
+-  padding: .45em .7em;
++  padding: .4em .6em;
+   margin: 0;
+ }
+ 
++/* the dark overlay SwayNC puts over the cover: make it transparent, the card above already has the color */
++.widget-mpris-player .mpris-overlay,
++.mpris-overlay {
++  background: transparent;
++  background-color: transparent;
++  padding: 0;
++  margin: 0;
++}
++
++/* small cover, left (size is set with -gtk-icon-size; also see "mpris" in config.json) */
+ .widget-mpris-album-art {
+-  -gtk-icon-size: 48px;                /* cover size (newer SwayNC reads it from CSS) */
++  -gtk-icon-size: 56px;
+   border-radius: 0px;
+-  margin-right: .6em;
++  box-shadow: none;
++  margin: 0 .6em 0 0;
+ }
+ 
+-.widget-mpris-title    { font-weight: 800; color: @cc-fg; font-size: 1em; }
+-.widget-mpris-subtitle { color: @cc-muted; font-size: .85em; }
++.widget-mpris-title    { font-weight: 800; color: @cc-fg; font-size: .95em; }
++.widget-mpris-subtitle { color: @cc-muted; font-size: .8em; }
+ 
++/* buttons: round, quiet; accent on hover */
+ .widget-mpris-player button {
+   background: transparent;
+   color: @cc-fg;
+   border-radius: 0px;
+-  min-width: 1.8em;
+-  min-height: 1.8em;
++  min-width: 1.7em;
++  min-height: 1.7em;
+   padding: 0;
++  margin: 0 .1em;
+ }
+-.widget-mpris-player button label { font-size: 1.15em; }
++.widget-mpris-player button label,
++.widget-mpris-player button image { font-size: 1em; -gtk-icon-size: 1em; }
+ .widget-mpris-player button:hover { background: @cc-accent; color: @cc-on-accent; }
++.widget-mpris-player button:disabled { opacity: .45; }
++
++/* PLAY / PAUSE = the 2nd button (previous, PLAY, next): accent pill, like the selected button in the Rofi popup.
++ * If the highlight lands on a different button on your SwayNC version, change the number or delete this block. */
++.widget-mpris-player button:nth-child(2) {
++  background: @cc-accent;
++  color: @cc-on-accent;
++  min-width: 2.4em;
++}
++.widget-mpris-player button:nth-child(2):hover {
++  background: @cc-card-hover;
++  color: @cc-fg;
++}
+ 
+ /* =====================================================================
+  * VOLUME & BRIGHTNESS SLIDERS
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/config.jsonc dotfiles-baru1.2/config/waybar/config.jsonc
+--- /tmp/orig/dotfiles-baru1.2/config/waybar/config.jsonc	2026-11-27 21:17:30.000000000 +0000
++++ dotfiles-baru1.2/config/waybar/config.jsonc	2026-11-29 18:51:19.904876347 +0000
+@@ -30,8 +30,8 @@
+               "HDMI-A-1": 3 // 3 on HDMI-A-1
+         },
+         "on-click": "activate",
+-        "on-scroll-down": "hyprctl dispatch workspace e+1",
+-        "on-scroll-up": "hyprctl dispatch workspace e-1",
++        "on-scroll-down": "hyprctl dispatch \"hl.dsp.focus({ workspace = 'e+1' })\"",
++        "on-scroll-up": "hyprctl dispatch \"hl.dsp.focus({ workspace = 'e-1' })\"",
+         "cursor": "pointer"
+       },
+     
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/dock-apps.conf dotfiles-baru1.2/config/waybar/dock-apps.conf
+--- /tmp/orig/dotfiles-baru1.2/config/waybar/dock-apps.conf	1970-01-01 00:00:00.000000000 +0000
++++ dotfiles-baru1.2/config/waybar/dock-apps.conf	2026-11-30 22:36:17.317860623 +0000
+@@ -0,0 +1,51 @@
++# =====================================================================
++# dock-apps.conf - the apps pinned in the dock (Waybar "dock"; SUPER + SHIFT + D switches it on / off / auto-hide)
++#
++# One app per line:
++#     id | window class | command | icon | label
++#
++#   id      short name, letters/digits/-/_ (also the name of its Waybar module)
++#   class   the app's window class as shown by `hyprctl clients` (field "class"). Several: zen,zen-browser
++#           (upper / lower case does not matter). "-" = no window (a launcher). The class is used to focus the app
++#           instead of starting a second copy, to show the "running" bar under the icon, and to hide the app from
++#           the "running apps" part of the dock.
++#   command what to start (~ is allowed)
++#   icon    leave empty to find it automatically from the app's .desktop file, or give an icon NAME
++#           (e.g. firefox), a file path, or glyph:X to draw a Nerd Font glyph on an accent-colored tile
++#   label   tooltip text
++#
++# Click = focus or start    Middle click = new window    Right click = close the app's windows
++# After editing this file:  ~/scripts/panels.sh restart dock
++#
++# Not sure what class an app has? Open it, then run:   hyprctl clients | grep -i "class"
++#
++# Settings (optional):
++#   @size 38            icon size in px (34 = small, 38 = normal, 46 = large)
++#   @autohide on        on = the dock hides and appears when the mouse touches the bottom edge of the screen
++#                       (it then floats over windows instead of reserving space); off = always visible.
++#                       This is only the DEFAULT: SUPER + SHIFT + D switches it, and that choice is remembered.
++#   @autohide-style slide   slide = the dock slides up from the bottom edge when it appears and down when it goes
++#                       (it is started / stopped for that, so it takes a moment to appear);
++#                       instant = it appears at once, without animation
++#   @autohide-delay 600 ms the dock waits after the mouse leaves before it hides
++#   @exclusive true     with auto-hide OFF: true = windows keep clear of the dock, false = it floats over them
++#   @margin 8           gap between the dock and the screen edge, px
++#   @running-slots 6    room kept in the dock for running apps that are not pinned
++#   @ignore a,b         window classes that never show up in the running-apps part
++# =====================================================================
++@size 38
++@autohide on
++@autohide-style slide
++@autohide-delay 600
++@exclusive true
++@margin 8
++@running-slots 6
++
++launcher  | -                         | ~/.config/rofi/launchers/launcher.sh | glyph:󰀻 | Library Apps
++files     | org.kde.dolphin           | dolphin       |   | Dolphin
++terminal  | kitty                     | kitty         |   | Kitty
++browser   | zen,zen-browser,zen-alpha | zen-browser   |   | Zen Browser
++code      | code-oss,code             | code          |   | Code - OSS
++
++# more examples (remove the leading # to use):
++# wallpaper | -                 | ~/.config/rofi/launchers/wall-changer.sh | glyph:󰸉 | Wallpapers
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/dock-capsule.css dotfiles-baru1.2/config/waybar/dock-capsule.css
+--- /tmp/orig/dotfiles-baru1.2/config/waybar/dock-capsule.css	1970-01-01 00:00:00.000000000 +0000
++++ dotfiles-baru1.2/config/waybar/dock-capsule.css	2026-11-30 00:19:35.785267688 +0000
+@@ -0,0 +1,78 @@
++/* =====================================================================
++ * Dock (capsule look) - the second Waybar instance, started with dock.jsonc (see ~/scripts/dock.py).
++ * Same color tokens as the bar (colors-waybar.css, made from the wallpaper), so dark / light mode and the
++ * blur on / off switch (SUPER + SHIFT + B) apply to the dock too: @ui-panel / @ui-card are solid or glass.
++ * The dock "pill" is the centre box of the bar window; the bar window itself stays transparent.
++ * ===================================================================== */
++@import "__HOME__/.cache/wal/colors-waybar.css";
++
++* {
++    border: none;
++    border-radius: 0px;
++    font-family: "Adwaita Sans", "JetBrainsMono Nerd Font Propo", sans-serif;
++    font-weight: bold;
++    transition: all 0.2s cubic-bezier(0.4, 0.0, 0.2, 1);
++    min-height: 0;
++    padding: 0;
++    margin: 0;
++}
++
++window#waybar.dock {
++    background: transparent;
++}
++
++tooltip {
++    background: @background;
++    border: 1px solid @outline-variant;
++    border-radius: 12px;
++}
++
++tooltip label {
++    color: @foreground;
++    padding: 6px;
++}
++
++/* the dock itself */
++window#waybar.dock .modules-center {
++    background-color: @ui-panel;
++    border: 1px solid @outline;
++    border-radius: 20px;
++    padding: 4px 7px;
++}
++
++/* one tile per app: pinned apps (image modules) and running apps (taskbar buttons) */
++window#waybar.dock #image,
++window#waybar.dock #taskbar button {
++    background-color: transparent;
++    border-radius: 14px;
++    padding: 4px 4px 6px 4px;
++    margin: 0 1px;
++}
++
++window#waybar.dock #image:hover,
++window#waybar.dock #taskbar button:hover {
++    background-color: @ui-card-hover;
++}
++
++window#waybar.dock #image:active,
++window#waybar.dock #taskbar button:active {
++    background-color: @ui-card;
++}
++
++/* running apps that are not pinned: a short bar under the icon, in the accent color
++ * (pinned apps draw the same bar inside their icon, see dock.py) */
++window#waybar.dock #taskbar button {
++    background-image: linear-gradient(to right, transparent 38%, @primary 38%, @primary 62%, transparent 62%);
++    background-size: 100% 3px;
++    background-repeat: no-repeat;
++    background-position: center bottom;
++}
++
++/* the focused window */
++window#waybar.dock #taskbar button.active {
++    background-color: @ui-card;
++}
++
++window#waybar.dock #taskbar button.urgent {
++    background-color: @error;
++}
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/dock-cube.css dotfiles-baru1.2/config/waybar/dock-cube.css
+--- /tmp/orig/dotfiles-baru1.2/config/waybar/dock-cube.css	1970-01-01 00:00:00.000000000 +0000
++++ dotfiles-baru1.2/config/waybar/dock-cube.css	2026-11-30 00:19:35.786296344 +0000
+@@ -0,0 +1,78 @@
++/* =====================================================================
++ * Dock (cube look) - the second Waybar instance, started with dock.jsonc (see ~/scripts/dock.py).
++ * Same color tokens as the bar (colors-waybar.css, made from the wallpaper), so dark / light mode and the
++ * blur on / off switch (SUPER + SHIFT + B) apply to the dock too: @ui-panel / @ui-card are solid or glass.
++ * The dock "pill" is the centre box of the bar window; the bar window itself stays transparent.
++ * ===================================================================== */
++@import "__HOME__/.cache/wal/colors-waybar.css";
++
++* {
++    border: none;
++    border-radius: 0px;
++    font-family: "Adwaita Sans", "JetBrainsMono Nerd Font Propo", sans-serif;
++    font-weight: bold;
++    transition: all 0.2s cubic-bezier(0.4, 0.0, 0.2, 1);
++    min-height: 0;
++    padding: 0;
++    margin: 0;
++}
++
++window#waybar.dock {
++    background: transparent;
++}
++
++tooltip {
++    background: @background;
++    border: 1px solid @outline;
++    border-radius: 0px;
++}
++
++tooltip label {
++    color: @foreground;
++    padding: 6px;
++}
++
++/* the dock itself */
++window#waybar.dock .modules-center {
++    background-color: @ui-panel;
++    border: 1px solid @outline;
++    border-radius: 0px;
++    padding: 4px 7px;
++}
++
++/* one tile per app: pinned apps (image modules) and running apps (taskbar buttons) */
++window#waybar.dock #image,
++window#waybar.dock #taskbar button {
++    background-color: transparent;
++    border-radius: 0px;
++    padding: 4px 4px 6px 4px;
++    margin: 0 1px;
++}
++
++window#waybar.dock #image:hover,
++window#waybar.dock #taskbar button:hover {
++    background-color: @ui-card-hover;
++}
++
++window#waybar.dock #image:active,
++window#waybar.dock #taskbar button:active {
++    background-color: @ui-card;
++}
++
++/* running apps that are not pinned: a short bar under the icon, in the accent color
++ * (pinned apps draw the same bar inside their icon, see dock.py) */
++window#waybar.dock #taskbar button {
++    background-image: linear-gradient(to right, transparent 38%, @primary 38%, @primary 62%, transparent 62%);
++    background-size: 100% 3px;
++    background-repeat: no-repeat;
++    background-position: center bottom;
++}
++
++/* the focused window */
++window#waybar.dock #taskbar button.active {
++    background-color: @ui-card;
++}
++
++window#waybar.dock #taskbar button.urgent {
++    background-color: @error;
++}
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/theme1.css dotfiles-baru1.2/config/waybar/theme1.css
+--- /tmp/orig/dotfiles-baru1.2/config/waybar/theme1.css	2026-11-26 05:29:12.000000000 +0000
++++ dotfiles-baru1.2/config/waybar/theme1.css	2026-11-29 07:16:51.845159138 +0000
+@@ -28,7 +28,7 @@
+ }
+ 
+ #workspaces {
+-    background-color: @background;
++    background-color: @ui-panel;
+     padding: 5px 3px;
+     margin: 0 0 0 12px;
+     border-radius: 18px;
+@@ -41,9 +41,18 @@
+     margin: 0px 3px;
+     border-radius: 50px;
+     color: transparent;
++    background-color: @state-inactive; /* balanced between the bar and @primary: readable in dark AND light mode */
++}
++
++/* order matters (same specificity): hover < urgent < active, so the active workspace stays @primary under the mouse */
++#workspaces button:hover {
+     background-color: @outline;
+ }
+ 
++#workspaces button.urgent {
++    background-color: @error;
++}
++
+ #workspaces button.active {
+     background-color: @primary; 
+     color: @primary;
+@@ -58,7 +67,7 @@
+ #clock,
+ #tray,
+ #custom-swaync {
+-    background-color: @background;
++    background-color: @ui-panel;
+     color: @on-surface;
+     padding: 0 15px 0 15px;
+     margin-right: 12px;
+@@ -83,7 +92,7 @@
+ 
+ /* Kustomisasi Khusam Modul Sholat (GTK CSS Compliant) */
+ #custom-prayer {
+-    background-color: @background;
++    background-color: @ui-panel;
+     color: @on-surface;
+     border-radius: 50px;
+     border: 1px solid @outline;
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/theme2.css dotfiles-baru1.2/config/waybar/theme2.css
+--- /tmp/orig/dotfiles-baru1.2/config/waybar/theme2.css	2026-11-26 05:29:12.000000000 +0000
++++ dotfiles-baru1.2/config/waybar/theme2.css	2026-11-29 07:15:20.039857472 +0000
+@@ -28,7 +28,7 @@
+ }
+ 
+ #workspaces {
+-    background-color: @background;
++    background-color: @ui-panel;
+     padding: 5px 3px;
+     margin: 0 0 0 12px;
+     border-radius: 0px; /* Kotak tegas */
+@@ -41,9 +41,18 @@
+     margin: 0px 3px;
+     border-radius: 0px; /* Indicator workspace kotak */
+     color: transparent;
++    background-color: @state-inactive; /* balanced between the bar and @primary: readable in dark AND light mode */
++}
++
++/* order matters (same specificity): hover < urgent < active, so the active workspace stays @primary under the mouse */
++#workspaces button:hover {
+     background-color: @outline;
+ }
+ 
++#workspaces button.urgent {
++    background-color: @error;
++}
++
+ #workspaces button.active {
+     background-color: @primary;
+     color: @primary;
+@@ -58,7 +67,7 @@
+ #clock,
+ #tray,
+ #custom-swaync {
+-    background-color: @background;
++    background-color: @ui-panel;
+     color: @on-surface;
+     padding: 0 15px;
+     margin-right: 12px;
+@@ -83,7 +92,7 @@
+ 
+ /* Kustomisasi Khusus Modul Sholat - Kotak Tegas */
+ #custom-prayer {
+-    background-color: @background;
++    background-color: @ui-panel;
+     color: @on-surface;
+     border-radius: 0px; /* Kotak tegas */
+     border: 1px solid @outline;
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/defaults/wal-cache/colors-rofi-dark.rasi dotfiles-baru1.2/defaults/wal-cache/colors-rofi-dark.rasi
+--- /tmp/orig/dotfiles-baru1.2/defaults/wal-cache/colors-rofi-dark.rasi	2026-11-26 12:20:20.000000000 +0000
++++ dotfiles-baru1.2/defaults/wal-cache/colors-rofi-dark.rasi	2026-11-29 07:17:34.955319624 +0000
+@@ -1,4 +1,4 @@
+-/* generated by colorgen.py - dark mode */
++/* generated by colorgen.py - dark mode, blur off. Both rofi files hold the CURRENT mode. */
+ * {
+     primary: #c8bfff;
+     on-primary: #3c1380;
+@@ -51,14 +51,18 @@
+     on-tertiary-fixed-variant: #004b70;
+     background: #131319;
+     on-background: #e2e1ea;
+-    background-alt: #131319;
++    state-inactive: #686673;
++    ui-panel: #131319;
++    ui-card: #2a2930;
++    ui-card-hover: #35343b;
++    background-alt: #2a2930;
+     foreground: #e2e1ea;
+-    selected: #2a2930;
+-    active: #c7c2e6;
+-    urgent: #ffb3ad;
+-    active-background: #c8bfff;
+-    urgent-background: #ffb3ad;
+-    selected-background: #50319b;
++    selected: #c8bfff;
++    active: #484361;
++    urgent: #930014;
++    active-background: #484361;
++    urgent-background: #930014;
++    selected-background: #c8bfff;
+     separatorcolor: #918f9e;
+     bordercolor: #918f9e;
+ }
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/defaults/wal-cache/colors-rofi-light.rasi dotfiles-baru1.2/defaults/wal-cache/colors-rofi-light.rasi
+--- /tmp/orig/dotfiles-baru1.2/defaults/wal-cache/colors-rofi-light.rasi	2026-11-26 12:20:20.000000000 +0000
++++ dotfiles-baru1.2/defaults/wal-cache/colors-rofi-light.rasi	2026-11-29 07:17:34.956658357 +0000
+@@ -1,4 +1,4 @@
+-/* generated by colorgen.py - dark mode */
++/* generated by colorgen.py - dark mode, blur off. Both rofi files hold the CURRENT mode. */
+ * {
+     primary: #c8bfff;
+     on-primary: #3c1380;
+@@ -51,14 +51,18 @@
+     on-tertiary-fixed-variant: #004b70;
+     background: #131319;
+     on-background: #e2e1ea;
+-    background-alt: #131319;
++    state-inactive: #686673;
++    ui-panel: #131319;
++    ui-card: #2a2930;
++    ui-card-hover: #35343b;
++    background-alt: #2a2930;
+     foreground: #e2e1ea;
+-    selected: #2a2930;
+-    active: #c7c2e6;
+-    urgent: #ffb3ad;
+-    active-background: #c8bfff;
+-    urgent-background: #ffb3ad;
+-    selected-background: #50319b;
++    selected: #c8bfff;
++    active: #484361;
++    urgent: #930014;
++    active-background: #484361;
++    urgent-background: #930014;
++    selected-background: #c8bfff;
+     separatorcolor: #918f9e;
+     bordercolor: #918f9e;
+ }
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/defaults/wal-cache/colors-shell.sh dotfiles-baru1.2/defaults/wal-cache/colors-shell.sh
+--- /tmp/orig/dotfiles-baru1.2/defaults/wal-cache/colors-shell.sh	2026-11-26 12:20:20.000000000 +0000
++++ dotfiles-baru1.2/defaults/wal-cache/colors-shell.sh	2026-11-29 07:17:34.957969961 +0000
+@@ -1,5 +1,6 @@
+ # generated by colorgen.py
+ COLOR_MODE='dark'
++COLOR_BLUR='off'
+ COLOR_ACCENT='#c8bfff'
+ COLOR_DIM='#474552'
+ COLOR_MUTED='#c7c5d5'
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/defaults/wal-cache/colors-waybar.css dotfiles-baru1.2/defaults/wal-cache/colors-waybar.css
+--- /tmp/orig/dotfiles-baru1.2/defaults/wal-cache/colors-waybar.css	2026-11-26 12:20:20.000000000 +0000
++++ dotfiles-baru1.2/defaults/wal-cache/colors-waybar.css	2026-11-29 07:17:34.959219737 +0000
+@@ -1,4 +1,4 @@
+-/* generated by colorgen.py - dark mode, dominant hue 291. Do not edit: it is rewritten */
++/* generated by colorgen.py - dark mode, blur off, dominant hue 291. Do not edit: it is rewritten */
+ /* Material-style names: @primary, @on-surface, @surface-container-high, @outline, @error, @success, ... */
+ @define-color primary #c8bfff;
+ @define-color on-primary #3c1380;
+@@ -51,6 +51,11 @@
+ @define-color on-tertiary-fixed-variant #004b70;
+ @define-color background #131319;
+ @define-color on-background #e2e1ea;
++@define-color state-inactive #686673;
++/* surfaces for bars / panels / cards: solid, or translucent tinted glass when blur is on */
++@define-color ui-panel #131319;
++@define-color ui-card #2a2930;
++@define-color ui-card-hover #35343b;
+ /* legacy aliases (pywal names) mapped to UI roles, so older rules keep working */
+ @define-color foreground #e2e1ea;
+ @define-color cursor #c8bfff;
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/install.sh dotfiles-baru1.2/install.sh
+--- /tmp/orig/dotfiles-baru1.2/install.sh	2026-11-26 12:20:10.000000000 +0000
++++ dotfiles-baru1.2/install.sh	2026-11-30 00:20:06.541694626 +0000
+@@ -280,11 +280,12 @@
+     run ln -sfn "$1" "$2"
+ }
+ link "$HOME/.config/waybar/$WB"                      "$HOME/.config/waybar/style.css"
++link "$HOME/.config/waybar/dock-$THEME.css"          "$HOME/.config/waybar/dock-style.css"
+ link "$HOME/.config/swaync/style-$THEME.css"         "$HOME/.config/swaync/style.css"
+ link "$HOME/.config/rofi/shared/shape-$THEME.rasi"   "$HOME/.config/rofi/shared/shape.rasi"
+ link "$HOME/.config/hypr/theme-$THEME.lua"           "$HOME/.config/hypr/theme.lua"
+ link "$HOME/.config/hypr/hyprlock-shape-$THEME.conf" "$HOME/.config/hypr/hyprlock-shape.conf"
+-ok "Waybar, SwayNC, Rofi, Hyprland and hyprlock use the $THEME theme (switch later with SUPER + SHIFT + W)"
++ok "Waybar (bar + dock), SwayNC, Rofi, Hyprland and hyprlock use the $THEME theme (switch later with SUPER + SHIFT + W)"
+ 
+ # ------------------------------------------------------------------ prayer-times widget
+ step "Prayer-times widget"
+@@ -407,7 +408,7 @@
+ 
+ # ------------------------------------------------------------------ reload running programs
+ if [ "$DRY" -ne 1 ]; then
+-    pgrep -x waybar > /dev/null && pkill -SIGUSR2 -x waybar
++    "$HOME/scripts/panels.sh" refresh
+     command -v swaync-client > /dev/null && pgrep -x swaync > /dev/null && { swaync-client -R > /dev/null 2>&1; swaync-client -rs > /dev/null 2>&1; }
+     pgrep -x kitty > /dev/null && pkill -USR1 -x kitty
+ fi
+@@ -435,6 +436,7 @@
+   * log in and choose "Hyprland" (login manager), or type \`Hyprland\` on the TTY
+   * your wallpaper and colors are already set; add your own images to ~/walls and press SUPER + W to change the wallpaper
+   * SUPER + SHIFT + W switches between the cube and capsule looks
++  * SUPER + SHIFT + D switches the bar and the dock on / off (each on its own), SUPER + SHIFT + B the blur
+   * monitor layout: ~/.config/hypr/local.lua (samples in local.lua.example)
+   Keybindings and customisation: see README.md
+ EOF
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/packages/arch.txt dotfiles-baru1.2/packages/arch.txt
+--- /tmp/orig/dotfiles-baru1.2/packages/arch.txt	2026-11-26 12:20:10.000000000 +0000
++++ dotfiles-baru1.2/packages/arch.txt	2026-11-29 18:51:41.152584208 +0000
+@@ -43,5 +43,6 @@
+ git                            # to clone/update this repo
+ 
+ # --- optional ---
++?papirus-icon-theme            # nicer app icons for the dock (any icon theme works; without one the dock falls back to what is installed)
+ ?python-pywalfox               # also theme Firefox/Zen with the wallpaper colors (needs the Pywalfox browser add-on)
+ ?python-pywal                 # fallback color generator, only used if colorgen.py fails
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/blur.sh dotfiles-baru1.2/scripts/blur.sh
+--- /tmp/orig/dotfiles-baru1.2/scripts/blur.sh	1970-01-01 00:00:00.000000000 +0000
++++ dotfiles-baru1.2/scripts/blur.sh	2026-11-29 07:14:51.681889698 +0000
+@@ -0,0 +1,19 @@
++#!/usr/bin/env bash
++# blur.sh - turn the blur ("glass") look of Waybar, SwayNC and Rofi on or off.
++#
++#   blur.sh            toggle  (SUPER + SHIFT + B)
++#   blur.sh on|off     set it directly
++#   blur.sh status     print "on" or "off"
++#
++# ON : the bars / panels / cards become translucent and tinted by the wallpaper's dominant color,
++#      and Hyprland blurs what is behind them.
++# OFF: the same elements go back to plain solid colors.
++# All the work is done by colors-apply.sh (colors + ~/.config/hypr/blur.lua + reload).
++set -u
++APPLY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/colors-apply.sh"
++case "${1:-toggle}" in
++    toggle)  exec "$APPLY" --blur toggle ;;
++    on|off)  exec "$APPLY" --blur "$1" ;;
++    status)  s=$(cat "$HOME/.cache/blur-mode" 2> /dev/null); [ "$s" = on ] && echo on || echo off ;;
++    *) echo "usage: blur.sh [toggle|on|off|status]" >&2; exit 2 ;;
++esac
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/colorgen.py dotfiles-baru1.2/scripts/colorgen.py
+--- /tmp/orig/dotfiles-baru1.2/scripts/colorgen.py	2026-11-25 06:31:26.000000000 +0000
++++ dotfiles-baru1.2/scripts/colorgen.py	2026-11-29 07:13:45.613391785 +0000
+@@ -1,7 +1,7 @@
+ #!/usr/bin/env python3
+ """colorgen.py - build a full color scheme from the DOMINANT colors of a wallpaper.
+ 
+-    colorgen.py --image wall.jpg --mode dark|light [--out ~/.cache/wal] [--print]
++    colorgen.py --image wall.jpg --mode dark|light [--blur on|off] [--out ~/.cache/wal] [--print]
+ 
+ How it works
+   1. The image is shrunk and reduced to ~24 colors; each color is scored by how much area it covers
+@@ -12,6 +12,11 @@
+   3. The roles for DARK or LIGHT mode are picked from those palettes and written in every format the desktop
+      uses: GTK css (Waybar, SwayNC), rofi rasi, kitty, a pywal-compatible colors.json, and a tiny shell file.
+ 
++  4. BLUR: with --blur on, the three surface roles (ui-panel, ui-card, ui-card-hover) are written as
++     translucent "glass": the solid surface color mixed with the wallpaper's primary-container, plus an alpha.
++     Hyprland blurs what is behind them (see blur.lua written by colors-apply.sh), so the glass takes on
++     the wallpaper's dominant color. With --blur off the same roles are the plain solid surface colors.
++
+ Only the Python standard library and Pillow are needed.
+ """
+ import argparse
+@@ -129,6 +134,66 @@
+     return min(d, 360 - d)
+ 
+ 
++def mix(a, b, t):
++    """Blend two sRGB colors (0..1 tuples): t=0 -> a, t=1 -> b."""
++    return tuple(x * (1 - t) + y * t for x, y in zip(a, b))
++
++
++def y_to_tone(y):
++    """Relative luminance -> CIE L* tone (inverse of tone_to_y)."""
++    return 116 * y ** (1 / 3) - 16 if y > 0.008856 else y * 903.2963
++
++
++def balanced_between(bg, fg, hue, chroma):
++    """A color whose contrast against bg equals its contrast against fg (the geometric middle).
++
++    Used for "off" states (inactive workspace dot, ...): it must stand out from the surface it sits on AND
++    stay clearly different from the "on" color. A fixed token like @outline cannot promise that for every
++    wallpaper and for both modes (in light mode outline vs primary was only 1.4:1)."""
++    yb, yf = luminance(bg) + 0.05, luminance(fg) + 0.05
++    y = (yb * yf) ** 0.5 - 0.05
++    return at_tone(hue, chroma, y_to_tone(max(y, 0.0)))
++
++
++# ----------------------------------------------------------------------------------------------
++# blur ("glass") settings - tweak here
++# ----------------------------------------------------------------------------------------------
++BLUR_TINT = 0.16                       # how much of the wallpaper's primary-container is mixed into the glass
++BLUR_ALPHA = {                         # opacity of each surface when blur is on (higher = more readable)
++    "dark":  {"panel": 0.72, "card": 0.68, "hover": 0.76},
++    "light": {"panel": 0.74, "card": 0.66, "hover": 0.78},
++}
++SURFACE_ROLES = {                      # role -> (token it is built from, name in the css / rasi files)
++    "panel": ("surface", "ui-panel"),
++    "card":  ("surface_container_high", "ui-card"),
++    "hover": ("surface_container_highest", "ui-card-hover"),
++}
++
++
++def ui_surfaces(c, mode, blur):
++    """-> {role: (rgb, alpha)}. Solid (alpha 1) without blur, tinted translucent glass with blur."""
++    out = {}
++    for role, (token, _) in SURFACE_ROLES.items():
++        if blur:
++            out[role] = (mix(c[token], c["primary_container"], BLUR_TINT), BLUR_ALPHA[mode][role])
++        else:
++            out[role] = (c[token], 1.0)
++    return out
++
++
++def css_color(rgb, alpha):
++    """GTK css: #rrggbb, or rgba(r, g, b, a) when translucent."""
++    if alpha >= 1:
++        return hexc(rgb)
++    r, g, b = (int(round(max(0.0, min(1.0, v)) * 255)) for v in rgb)
++    return f"rgba({r}, {g}, {b}, {alpha:.2f})"
++
++
++def rasi_color(rgb, alpha):
++    """rofi: #rrggbb, or #rrggbbaa when translucent."""
++    return hexc(rgb) + ("" if alpha >= 1 else "%02x" % int(round(alpha * 255)))
++
++
+ # ----------------------------------------------------------------------------------------------
+ # dominant colors
+ # ----------------------------------------------------------------------------------------------
+@@ -224,6 +289,8 @@
+              tertiary_fixed=T(90), tertiary_fixed_dim=T(80), on_tertiary_fixed=T(10), on_tertiary_fixed_variant=T(30))
+     c["background"] = c["surface"]
+     c["on_background"] = c["on_surface"]
++    # "off" state color, balanced between the surface and the primary ("on") color (see balanced_between)
++    c["state_inactive"] = balanced_between(c["surface"], c["primary"], seed_h, 0.02 if not gray else 0.008)
+ 
+     # ANSI terminal colors: real red/green/yellow/blue/magenta/cyan, nudged 12% toward the wallpaper hue
+     tone, bright = (78, 86) if dark else (42, 34)
+@@ -255,27 +322,31 @@
+           "primary_fixed", "primary_fixed_dim", "on_primary_fixed", "on_primary_fixed_variant",
+           "secondary_fixed", "secondary_fixed_dim", "on_secondary_fixed", "on_secondary_fixed_variant",
+           "tertiary_fixed", "tertiary_fixed_dim", "on_tertiary_fixed", "on_tertiary_fixed_variant",
+-          "background", "on_background"]
++          "background", "on_background", "state_inactive"]
+ 
+ 
+ def name(t):
+     return t.replace("_", "-")
+ 
+ 
+-def write_all(c, out, mode, wallpaper, seed_h):
++def write_all(c, out, mode, wallpaper, seed_h, blur=False):
+     os.makedirs(out, exist_ok=True)
+     hx = {t: hexc(c[t]) for t in TOKENS}
+     ansi = [hexc(x) for x in c["ansi"]]
+     bg, fg = hx["surface"], hx["on_surface"]
++    ui = ui_surfaces(c, mode, blur)
++    blur_word = "blur on" if blur else "blur off"
+ 
+     def put(fname, text):
+         with open(os.path.join(out, fname), "w", encoding="utf-8") as f:
+             f.write(text)
+ 
+     # ---- GTK css (Waybar, SwayNC) -------------------------------------------------------------
+-    lines = [f"/* generated by colorgen.py - {mode} mode, dominant hue {seed_h:.0f}. Do not edit: it is rewritten */",
++    lines = [f"/* generated by colorgen.py - {mode} mode, {blur_word}, dominant hue {seed_h:.0f}. Do not edit: it is rewritten */",
+              "/* Material-style names: @primary, @on-surface, @surface-container-high, @outline, @error, @success, ... */"]
+     lines += [f"@define-color {name(t)} {hx[t]};" for t in TOKENS]
++    lines += ["/* surfaces for bars / panels / cards: solid, or translucent tinted glass when blur is on */"]
++    lines += [f"@define-color {nm} {css_color(*ui[role])};" for role, (_, nm) in SURFACE_ROLES.items()]
+     lines += ["/* legacy aliases (pywal names) mapped to UI roles, so older rules keep working */",
+               f"@define-color foreground {fg};",
+               f"@define-color cursor {hx['primary']};"]
+@@ -286,16 +357,17 @@
+     put("colors-waybar.css", "\n".join(lines) + "\n")
+ 
+     # ---- rofi ---------------------------------------------------------------------------------
+-    r = [f"/* generated by colorgen.py - {mode} mode */", "* {"]
++    r = [f"/* generated by colorgen.py - {mode} mode, {blur_word}. Both rofi files hold the CURRENT mode. */", "* {"]
+     r += [f"    {name(t)}: {hx[t]};" for t in TOKENS]
+-    r += [f"    background-alt: {hx['surface']};",
++    r += [f"    {nm}: {rasi_color(*ui[role])};" for role, (_, nm) in SURFACE_ROLES.items()]
++    r += [f"    background-alt: {rasi_color(*ui['card'])};",
+           f"    foreground: {fg};",
+-          f"    selected: {hx['surface_container_high']};",
+-          f"    active: {hx['secondary']};",
+-          f"    urgent: {hx['error']};",
+-          f"    active-background: {hx['primary']};",
+-          f"    urgent-background: {hx['error']};",
+-          f"    selected-background: {hx['primary_container']};",
++          f"    selected: {hx['primary']};",
++          f"    active: {hx['secondary_container']};",
++          f"    urgent: {hx['error_container']};",
++          f"    active-background: {hx['secondary_container']};",
++          f"    urgent-background: {hx['error_container']};",
++          f"    selected-background: {hx['primary']};",
+           f"    separatorcolor: {hx['outline']};",
+           f"    bordercolor: {hx['outline']};", "}"]
+     for fn in ("colors-rofi-dark.rasi", "colors-rofi-light.rasi"):
+@@ -316,7 +388,7 @@
+                                    "colors": {f"color{i}": ansi[i] for i in range(16)}}, indent=4) + "\n")
+ 
+     # ---- tiny shell file for scripts that print colored text (status popup) -------------------------
+-    put("colors-shell.sh", "\n".join([f"# generated by colorgen.py", f"COLOR_MODE='{mode}'",
++    put("colors-shell.sh", "\n".join([f"# generated by colorgen.py", f"COLOR_MODE='{mode}'", f"COLOR_BLUR='{'on' if blur else 'off'}'",
+                                       f"COLOR_ACCENT='{hx['primary']}'", f"COLOR_DIM='{hx['outline_variant']}'",
+                                       f"COLOR_MUTED='{hx['on_surface_variant']}'", f"COLOR_DANGER='{hx['error']}'",
+                                       f"COLOR_OK='{hx['success']}'", f"COLOR_BG='{bg}'", f"COLOR_FG='{fg}'"]) + "\n")
+@@ -326,6 +398,8 @@
+     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+     ap.add_argument("--image", required=True)
+     ap.add_argument("--mode", choices=["dark", "light"], default="dark")
++    ap.add_argument("--blur", choices=["on", "off"], default="off",
++                    help="on: surfaces become translucent glass tinted by the wallpaper (needs the compositor blur)")
+     ap.add_argument("--out", default=os.path.expanduser("~/.cache/wal"))
+     ap.add_argument("--print", action="store_true", help="print the main colors instead of only writing files")
+     a = ap.parse_args()
+@@ -336,11 +410,14 @@
+         return 1
+     seed_h, seed_c, tert_h = pick_seed(found)
+     scheme = build_scheme(seed_h, seed_c, tert_h, a.mode)
+-    write_all(scheme, a.out, a.mode, os.path.abspath(a.image), seed_h)
++    write_all(scheme, a.out, a.mode, os.path.abspath(a.image), seed_h, blur=(a.blur == "on"))
+     if a.print:
+-        print(f"mode={a.mode} seed hue={seed_h:.0f} chroma={seed_c:.3f} tertiary hue={tert_h:.0f}")
+-        for t in ("surface", "on_surface", "primary", "on_primary", "primary_container", "secondary", "tertiary", "error", "outline"):
++        print(f"mode={a.mode} blur={a.blur} seed hue={seed_h:.0f} chroma={seed_c:.3f} tertiary hue={tert_h:.0f}")
++        for t in ("surface", "on_surface", "primary", "on_primary", "primary_container", "secondary", "tertiary",
++                  "error", "outline", "state_inactive"):
+             print(f"  {t:20s} {hexc(scheme[t])}")
++        for role, (rgb, al) in ui_surfaces(scheme, a.mode, a.blur == "on").items():
++            print(f"  ui-{role:17s} {rasi_color(rgb, al)}")
+     return 0
+ 
+ 
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/colors-apply.sh dotfiles-baru1.2/scripts/colors-apply.sh
+--- /tmp/orig/dotfiles-baru1.2/scripts/colors-apply.sh	2026-11-26 12:20:00.000000000 +0000
++++ dotfiles-baru1.2/scripts/colors-apply.sh	2026-11-30 22:36:17.318655858 +0000
+@@ -1,28 +1,40 @@
+ #!/usr/bin/env bash
+ # colors-apply.sh - (re)build the color scheme from the wallpaper and reload what is running.
+ #
+-#   colors-apply.sh                       saved mode (default dark) + current wallpaper
++#   colors-apply.sh                       saved mode (default dark) + saved blur (default off) + current wallpaper
+ #   colors-apply.sh --mode dark|light     choose the mode
+ #   colors-apply.sh --mode toggle         flip dark <-> light
++#   colors-apply.sh --blur on|off         glass/blur for Waybar, SwayNC and Rofi (on = translucent, tinted by the wallpaper)
++#   colors-apply.sh --blur toggle         flip blur on <-> off
+ #   colors-apply.sh --image FILE          take the colors from another image (wall-changer.sh does this)
+-#   colors-apply.sh --no-reload           only write the color files (installer, wall-changer.sh)
++#   colors-apply.sh --no-reload           only write the color files (installer)
++#   colors-apply.sh --quiet               no notification (wall-changer.sh shows its own)
+ #
+ # The colors come from the DOMINANT colors of the wallpaper (colorgen.py). If that fails (no python/Pillow),
+-# pywal is tried, if it is installed. The chosen mode is remembered in ~/.cache/color-mode.
++# pywal is tried, if it is installed (pywal does not know the blur colors, so blur is then solid).
++# The chosen mode is remembered in ~/.cache/color-mode, the blur choice in ~/.cache/blur-mode.
++#
++# Blur has two halves: the COLORS (translucent "glass" tokens, written by colorgen.py) and the COMPOSITOR
++# (Hyprland must blur the layers). The second half is ~/.config/hypr/blur.lua, written here and loaded by
++# hyprland.lua; when it changes, `hyprctl reload` applies it.
+ set -u
+ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ CACHE="$HOME/.cache"
+ OUT="$CACHE/wal"
+ STATE="$CACHE/color-mode"
++BLUR_STATE="$CACHE/blur-mode"
+ CUR_FILE="$CACHE/current-wallpaper"
++HYPR_BLUR_FILE="${HYPR_BLUR_FILE:-$HOME/.config/hypr/blur.lua}"
+ 
+-MODE=""; IMG=""; RELOAD=1
++MODE=""; BLUR=""; IMG=""; RELOAD=1; QUIET=0
+ while [ $# -gt 0 ]; do
+     case "$1" in
+         --mode)      MODE="${2:-}"; shift ;;
++        --blur)      BLUR="${2:-}"; shift ;;
+         --image)     IMG="${2:-}"; shift ;;
+         --no-reload) RELOAD=0 ;;
+-        -h|--help)   sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
++        --quiet)     QUIET=1 ;;
++        -h|--help)   sed -n '2,/^set -u/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+         *) echo "colors-apply: unknown option: $1" >&2; exit 2 ;;
+     esac
+     shift
+@@ -36,6 +48,14 @@
+     *) echo "colors-apply: --mode must be dark, light or toggle" >&2; exit 2 ;;
+ esac
+ 
++saved_blur=$(cat "$BLUR_STATE" 2> /dev/null); [ "$saved_blur" = on ] || saved_blur=off
++case "$BLUR" in
++    "")           BLUR="$saved_blur" ;;
++    toggle)       [ "$saved_blur" = on ] && BLUR=off || BLUR=on ;;
++    on|off)       ;;
++    *) echo "colors-apply: --blur must be on, off or toggle" >&2; exit 2 ;;
++esac
++
+ [ -n "$IMG" ] || IMG=$(head -n1 "$CUR_FILE" 2> /dev/null)
+ if [ -z "$IMG" ] || [ ! -f "$IMG" ]; then
+     echo "colors-apply: no wallpaper image found (choose one with SUPER + W first)" >&2
+@@ -44,20 +64,58 @@
+ 
+ mkdir -p "$OUT"
+ done_ok=0
+-if command -v python3 > /dev/null && python3 "$SCRIPT_DIR/colorgen.py" --image "$IMG" --mode "$MODE" --out "$OUT"; then
++if command -v python3 > /dev/null && python3 "$SCRIPT_DIR/colorgen.py" --image "$IMG" --mode "$MODE" --blur "$BLUR" --out "$OUT"; then
+     done_ok=1
+ elif command -v wal > /dev/null; then
+     echo "colors-apply: colorgen.py failed, trying pywal" >&2
++    BLUR=off                     # pywal makes no glass colors: keep everything solid
+     if [ "$MODE" = light ]; then wal -i "$IMG" -n -q -l && done_ok=1; else wal -i "$IMG" -n -q && done_ok=1; fi
+ fi
+ [ "$done_ok" -eq 1 ] || { echo "colors-apply: could not create the colors" >&2; exit 1; }
+ echo "$MODE" > "$STATE"
++echo "$BLUR" > "$BLUR_STATE"
++
++# ---- compositor half of the blur: ~/.config/hypr/blur.lua ----------------------------------------------
++# write_hypr_blur on|off  ->  returns 0 if the file changed, 1 if it was already up to date
++write_hypr_blur() {
++    local tmp="$HYPR_BLUR_FILE.tmp.$$"
++    mkdir -p "$(dirname "$HYPR_BLUR_FILE")"
++    if [ "$1" = on ]; then
++        cat > "$tmp" << 'LUA'
++-- generated by ~/scripts/colors-apply.sh: blur ON  (toggle with SUPER + SHIFT + B or the Colors menu; do not edit)
++-- WHAT gets blurred is decided here; the glass COLORS come from ~/.cache/wal (colorgen.py), so they follow the wallpaper.
++hl.config({ decoration = { blur = { enabled = true } } })
++
++-- ignore_alpha: pixels at or below this opacity are not blurred, so only the translucent pills / panels / cards
++-- are blurred and the empty (fully transparent) space around them is left alone.
++-- "dock" is the dock's namespace: Waybar uses the config "name" of an instance as its layer namespace.
++for _, ns in ipairs({ "waybar", "dock", "swaync-control-center", "swaync-notification-window", "rofi" }) do
++    hl.layer_rule({
++        name         = "dotfiles-blur-" .. ns,
++        match        = { namespace = ns },
++        blur         = true,
++        ignore_alpha = 0.2,
++    })
++end
++LUA
++    else
++        printf '%s\n' '-- generated by ~/scripts/colors-apply.sh: blur OFF (Waybar, SwayNC and Rofi are solid). Do not edit.' > "$tmp"
++    fi
++    if cmp -s "$tmp" "$HYPR_BLUR_FILE" 2> /dev/null; then rm -f "$tmp"; return 1; fi
++    mv "$tmp" "$HYPR_BLUR_FILE"
++    return 0
++}
++hypr_changed=0
++write_hypr_blur "$BLUR" && hypr_changed=1
+ 
+ if [ "$RELOAD" -eq 1 ]; then
+-    pgrep -x waybar > /dev/null && pkill -SIGUSR2 -x waybar
++    [ "$hypr_changed" -eq 1 ] && command -v hyprctl > /dev/null && pgrep -x Hyprland > /dev/null && hyprctl reload > /dev/null 2>&1
++    "$SCRIPT_DIR/panels.sh" refresh      # bar: reload in place; dock: reload, or restart when auto-hide is on
+     command -v swaync-client > /dev/null && pgrep -x swaync > /dev/null && swaync-client -rs > /dev/null 2>&1
+     pgrep -x kitty > /dev/null && pkill -USR1 -x kitty
+     command -v pywalfox > /dev/null && pywalfox update > /dev/null 2>&1
+-    command -v notify-send > /dev/null && notify-send "Colors" "$(printf '%s' "${MODE^}") mode (from $(basename "$IMG"))"
++    if [ "$QUIET" -eq 0 ] && command -v notify-send > /dev/null; then
++        notify-send "Colors" "$(printf '%s' "${MODE^}") mode, blur ${BLUR} (from $(basename "$IMG"))"
++    fi
+ fi
+ exit 0
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-baru1.2/scripts/dock.py
+--- /tmp/orig/dotfiles-baru1.2/scripts/dock.py	1970-01-01 00:00:00.000000000 +0000
++++ dotfiles-baru1.2/scripts/dock.py	2026-11-30 22:35:40.859983185 +0000
+@@ -0,0 +1,707 @@
++#!/usr/bin/env python3
++"""dock.py - the macOS-style dock, built on a SECOND Waybar instance.
++
++    dock.py gen                 write ~/.config/waybar/dock.jsonc from ~/.config/waybar/dock-apps.conf
++    dock.py icon   <id>         (used by Waybar) print the icon file of a pinned app + tooltip
++    dock.py launch <id>         click:        focus the app if it is running, otherwise start it
++    dock.py launch --new   <id> middle click: always start a new instance
++    dock.py launch --close <id> right click:  close all windows of the app
++    dock.py autohide            (long-running, started by panels.sh) show the dock when the mouse touches the
++                                bottom edge, hide it again when the mouse leaves; see "auto-hide" below
++    dock.py autohide-state      print "on" or "off"
++    dock.py autohide-mode       print "off", "slide" or "instant"
++
++The pinned apps are listed in dock-apps.conf (see that file). Pinned apps are Waybar `image` modules whose icon
++is made here: the app icon on a transparent canvas plus, when the app is running, a small indicator bar in the
++primary color of the current wallpaper palette. Apps that are running but NOT pinned appear through Waybar's
++`wlr/taskbar` module. Colors of the dock itself come from dock-capsule.css / dock-cube.css (same tokens as the bar).
++
++AUTO-HIDE has two styles (`@autohide-style` in dock-apps.conf):
++  slide    (default) the watcher STARTS the dock's Waybar when the mouse touches the bottom edge and STOPS it when
++           the mouse leaves. Starting / stopping maps / unmaps the layer surface, and that is what Hyprland animates:
++           the layer rule `animation = "slide bottom"` for the namespace "dock" (see hyprland.lua) makes it slide
++           up when it appears and down when it goes. (Waybar's own hide only makes the window transparent, which
++           Hyprland cannot animate.)
++  instant  the dock is started hidden (Waybar `start_hidden`) and told by signals: SIGUSR1 = show, SIGUSR2 = hide.
++           No animation, but it appears without any start-up delay.
++The mouse position comes straight from Hyprland's IPC socket (no process is spawned while watching).
++With auto-hide the dock does not reserve screen space; it floats over the windows while it is shown.
++The on/off choice is kept in ~/.cache/dock-autohide (switch it with `panels.sh autohide toggle`); the default is
++the `@autohide` line of dock-apps.conf.
++
++Needs: python-pillow (already needed by colorgen.py). For SVG icons: rsvg-convert or ImageMagick.
++Environment overrides (for testing): DOCK_CONF, DOCK_OUT, DOCK_CACHE, DOCK_WAL, DOCK_CLIENTS_JSON,
++DOCK_ICON_ROOTS, DOCK_APP_DIRS, DOCK_ICON_THEME, DOCK_HYPR_SOCK, DOCK_STATE.
++"""
++import glob
++import hashlib
++import json
++import os
++import re
++import shlex
++import shutil
++import signal
++import socket
++import subprocess
++import sys
++import time
++
++HOME = os.path.expanduser("~")
++CONF = os.environ.get("DOCK_CONF", f"{HOME}/.config/waybar/dock-apps.conf")
++OUT_JSON = os.environ.get("DOCK_OUT", f"{HOME}/.config/waybar/dock.jsonc")
++CACHE = os.environ.get("DOCK_CACHE", f"{HOME}/.cache/dock")
++WAL = os.environ.get("DOCK_WAL", f"{HOME}/.cache/wal")
++RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
++SELF = os.path.abspath(__file__)
++
++STATE_FILE = os.environ.get("DOCK_STATE", f"{HOME}/.cache/dock-autohide")
++DEFAULTS = {"size": "38", "exclusive": "true", "margin": "8", "running-slots": "6", "ignore": "",
++            "autohide": "on", "autohide-delay": "600", "autohide-style": "slide"}
++CANVAS_W, CANVAS_H = 128, 144          # 128x128 icon + 16px strip for the running indicator
++
++
++# ----------------------------------------------------------------------------------------------
++# config
++# ----------------------------------------------------------------------------------------------
++def parse_conf():
++    """-> (settings dict, [app dict]).  Line formats: `@key value`  or  `id | class,class | command | icon | label`."""
++    settings, apps = dict(DEFAULTS), []
++    with open(CONF, encoding="utf-8") as f:
++        for raw in f:
++            line = raw.strip()
++            if not line or line.startswith("#"):
++                continue
++            line = re.sub(r"\s+#.*$", "", line)
++            if line.startswith("@"):
++                key, _, val = line[1:].partition(" ")
++                settings[key.strip()] = val.strip()
++                continue
++            parts = [p.strip() for p in line.split("|")]
++            parts += [""] * (5 - len(parts))
++            app_id, classes, command, icon, label = parts[:5]
++            if not re.fullmatch(r"[a-z0-9_-]+", app_id):
++                print(f"dock-apps.conf: bad id '{app_id}' (use a-z 0-9 _ -), line ignored", file=sys.stderr)
++                continue
++            apps.append({
++                "id": app_id,
++                "classes": [c.strip() for c in classes.split(",") if c.strip() and c.strip() != "-"],
++                "command": os.path.expanduser(command),
++                "icon": icon,
++                "label": label or app_id.capitalize(),
++            })
++    return settings, apps
++
++
++def find_app(app_id):
++    settings, apps = parse_conf()
++    for a in apps:
++        if a["id"] == app_id:
++            return settings, a
++    raise SystemExit(f"dock: no app '{app_id}' in {CONF}")
++
++
++# ----------------------------------------------------------------------------------------------
++# gen: dock.jsonc
++# ----------------------------------------------------------------------------------------------
++def truthy(v):
++    return str(v).strip().lower() in ("true", "yes", "1", "on")
++
++
++def autohide_enabled():
++    """The runtime choice (~/.cache/dock-autohide, set by `panels.sh autohide`) wins over the @autohide default."""
++    try:
++        with open(STATE_FILE, encoding="utf-8") as f:
++            return f.read().strip().lower() == "on"
++    except OSError:
++        pass
++    try:
++        return truthy(parse_conf()[0]["autohide"])
++    except OSError:
++        return False
++
++
++def autohide_mode():
++    """"off" | "slide" | "instant" (see the docstring)."""
++    if not autohide_enabled():
++        return "off"
++    try:
++        style = parse_conf()[0]["autohide-style"].strip().lower()
++    except OSError:
++        style = "slide"
++    return "instant" if style == "instant" else "slide"
++
++
++def geometry(s, apps):
++    """-> (bar width, bar height, margin). The dock is one centred pill inside a transparent Waybar window of
++    this width; room is kept for the pinned apps plus `running-slots` running ones."""
++    size = int(s["size"])
++    n = len(apps) + int(s["running-slots"])
++    width = int(n * (0.89 * size + 13) + 40)
++    return width, size + 22, int(s["margin"])
++
++
++def gen():
++    s, apps = parse_conf()
++    size = int(s["size"])
++    width, height, margin = geometry(s, apps)
++    mode = autohide_mode()
++    ignore = []
++    for a in apps:
++        for c in a["classes"]:                              # Waybar's ignore-list is case sensitive
++            ignore += [c, c.lower(), c.capitalize()]
++    ignore += [c.strip() for c in s["ignore"].split(",") if c.strip()]
++    ignore = list(dict.fromkeys(ignore))
++
++    cfg = {
++        "name": "dock",                                # CSS: window#waybar.dock
++        "layer": "top",
++        "position": "bottom",
++        "exclusive": truthy(s["exclusive"]) and mode == "off",   # a hiding dock must not reserve screen space
++        "height": height,
++        "width": width,
++        "margin-bottom": margin,
++        "spacing": 0,
++        "modules-center": [f"image#dock-{a['id']}" for a in apps] + ["wlr/taskbar"],
++        "wlr/taskbar": {
++            "format": "{icon}",
++            "icon-size": int(size * 0.89),
++            "all-outputs": True,
++            "tooltip-format": "{title}",
++            "on-click": "activate",
++            "on-click-middle": "close",
++            "on-click-right": "close",
++            "ignore-list": ignore,
++        },
++    }
++    if mode == "instant":                              # starts hidden, signals decide (see autohide())
++        cfg["start_hidden"] = True
++        cfg["on-sigusr1"] = "show"
++        cfg["on-sigusr2"] = "hide"
++    for a in apps:
++        cfg[f"image#dock-{a['id']}"] = {
++            "exec": f"{SELF} icon {a['id']}",
++            "size": size,
++            "interval": 2,
++            "tooltip": True,
++            "on-click": f"{SELF} launch {a['id']}",
++            "on-click-middle": f"{SELF} launch --new {a['id']}",
++            "on-click-right": f"{SELF} launch --close {a['id']}",
++        }
++    os.makedirs(os.path.dirname(OUT_JSON), exist_ok=True)
++    tmp = OUT_JSON + f".tmp{os.getpid()}"
++    with open(tmp, "w", encoding="utf-8") as f:
++        f.write("// generated by ~/scripts/dock.py from dock-apps.conf - do not edit, it is rewritten\n")
++        json.dump(cfg, f, indent=2, ensure_ascii=False)
++        f.write("\n")
++    os.replace(tmp, OUT_JSON)
++
++
++# ----------------------------------------------------------------------------------------------
++# running windows (Hyprland)
++# ----------------------------------------------------------------------------------------------
++def clients():
++    override = os.environ.get("DOCK_CLIENTS_JSON")
++    if override:
++        with open(override, encoding="utf-8") as f:
++            return json.load(f)
++    cache = os.path.join(RUNTIME, "dock-clients.json")
++    try:
++        if time.time() - os.path.getmtime(cache) < 0.8:          # one hyprctl call per ~second for ALL pinned apps
++            with open(cache, encoding="utf-8") as f:
++                return json.load(f)
++    except (OSError, ValueError):
++        pass
++    try:
++        out = subprocess.run(["hyprctl", "clients", "-j"], capture_output=True, text=True, timeout=2).stdout
++        data = json.loads(out)
++    except (OSError, ValueError, subprocess.SubprocessError):
++        return []
++    try:
++        with open(cache, "w", encoding="utf-8") as f:
++            json.dump(data, f)
++    except OSError:
++        pass
++    return data
++
++
++def windows_of(app):
++    wanted = {c.lower() for c in app["classes"]}
++    if not wanted:
++        return []
++    found = [c for c in clients() if str(c.get("class", "")).lower() in wanted and c.get("mapped", True)]
++    return sorted(found, key=lambda c: c.get("focusHistoryID", 99))      # most recently used first
++
++
++def hypr_dispatch(lua):
++    """Hyprland 0.55+ (Lua config): `hyprctl dispatch` takes a Lua dispatcher expression."""
++    subprocess.run(["hyprctl", "dispatch", lua], capture_output=True, timeout=3)
++
++
++# ----------------------------------------------------------------------------------------------
++# launch
++# ----------------------------------------------------------------------------------------------
++def start(app):
++    if not app["command"]:
++        return
++    subprocess.Popen(["/bin/sh", "-c", app["command"]], start_new_session=True,
++                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
++
++
++def launch(app_id, mode):
++    _, app = find_app(app_id)
++    wins = windows_of(app)
++    if mode == "close":
++        for w in wins:
++            hypr_dispatch(f"hl.dsp.window.close({{ window = 'address:{w['address']}' }})")
++    elif mode == "new" or not wins:
++        start(app)
++    else:
++        hypr_dispatch(f"hl.dsp.focus({{ window = 'address:{wins[0]['address']}' }})")
++
++
++# ----------------------------------------------------------------------------------------------
++# icons
++# ----------------------------------------------------------------------------------------------
++def read_colors():
++    """Tokens of the current palette from colors-waybar.css (written by colorgen.py)."""
++    col = {"primary": "#c8bfff", "on-primary": "#3c1380", "on-surface": "#e2e1ea"}
++    try:
++        with open(os.path.join(WAL, "colors-waybar.css"), encoding="utf-8") as f:
++            for name, val in re.findall(r"@define-color\s+([\w-]+)\s+(#[0-9a-fA-F]{6});", f.read()):
++                col[name] = val
++    except OSError:
++        pass
++    return col
++
++
++def icon_roots():
++    env = os.environ.get("DOCK_ICON_ROOTS")
++    if env:
++        return [d for d in env.split(":") if d]
++    roots = [f"{HOME}/.local/share/icons", f"{HOME}/.icons", "/usr/share/icons",
++             "/var/lib/flatpak/exports/share/icons", f"{HOME}/.local/share/flatpak/exports/share/icons"]
++    for d in os.environ.get("XDG_DATA_DIRS", "").split(":"):
++        if d:
++            roots.append(os.path.join(d, "icons"))
++    return roots
++
++
++def icon_themes():
++    themes = []
++    if os.environ.get("DOCK_ICON_THEME"):
++        themes.append(os.environ["DOCK_ICON_THEME"])
++    try:
++        with open(f"{HOME}/.config/gtk-3.0/settings.ini", encoding="utf-8") as f:
++            m = re.search(r"gtk-icon-theme-name\s*=\s*(.+)", f.read())
++            if m:
++                themes.append(m.group(1).strip())
++    except OSError:
++        pass
++    try:
++        out = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "icon-theme"],
++                             capture_output=True, text=True, timeout=1).stdout.strip().strip("'")
++        if out:
++            themes.append(out)
++    except (OSError, subprocess.SubprocessError):
++        pass
++    themes += ["Papirus-Dark", "Papirus", "Adwaita", "breeze", "hicolor"]
++    seen, out = set(), []
++    for t in themes:
++        if t not in seen:
++            seen.add(t)
++            out.append(t)
++    return out
++
++
++def find_icon(name):
++    """Best file for an icon NAME: first theme that has it; SVG (sharp) or the biggest PNG, `apps` folders first."""
++    if os.path.isabs(name) and os.path.exists(name):
++        return name
++    for theme in icon_themes():
++        hits = []
++        for root in icon_roots():
++            base = os.path.join(root, theme)
++            if os.path.isdir(base):
++                hits += glob.glob(f"{base}/**/{glob.escape(name)}.png", recursive=True)
++                hits += glob.glob(f"{base}/**/{glob.escape(name)}.svg", recursive=True)
++        if hits:
++            def score(p):
++                m = re.search(r"/(\d+)(?:x\d+)?(?:@\d+x?)?/", p)
++                size = 1000 if p.endswith(".svg") or "/scalable/" in p else (int(m.group(1)) if m else 0)
++                return ("/apps/" in p, size)
++            return max(hits, key=score)
++    for ext in ("png", "svg"):
++        p = f"/usr/share/pixmaps/{name}.{ext}"
++        if os.path.exists(p):
++            return p
++    return None
++
++
++def app_dirs():
++    env = os.environ.get("DOCK_APP_DIRS")
++    if env:
++        return [d for d in env.split(":") if d]
++    dirs = [f"{HOME}/.local/share/applications", "/usr/share/applications",
++            "/var/lib/flatpak/exports/share/applications", f"{HOME}/.local/share/flatpak/exports/share/applications"]
++    for d in os.environ.get("XDG_DATA_DIRS", "").split(":"):
++        if d:
++            dirs.append(os.path.join(d, "applications"))
++    return dirs
++
++
++def desktop_icon_name(app):
++    """Icon= of the .desktop file that belongs to the app (matched by window class, file name or command)."""
++    classes = {c.lower() for c in app["classes"]}
++    cmd_base = os.path.basename(shlex.split(app["command"])[0]) if app["command"].strip() else ""
++    for d in app_dirs():
++        for path in glob.glob(os.path.join(d, "*.desktop")):
++            stem = os.path.basename(path)[:-8].lower()
++            try:
++                with open(path, encoding="utf-8", errors="ignore") as f:
++                    text = f.read().split("[Desktop Action", 1)[0]
++            except OSError:
++                continue
++            kv = dict(re.findall(r"^(Icon|StartupWMClass|Exec)=(.*)$", text, re.M))
++            wm = kv.get("StartupWMClass", "").lower()
++            exe = kv.get("Exec", "").split()
++            exe_base = os.path.basename(exe[0]) if exe else ""
++            if (wm and wm in classes) or stem in classes or (cmd_base and exe_base == cmd_base):
++                if kv.get("Icon"):
++                    return kv["Icon"]
++    return None
++
++
++def resolve_icon(app):
++    """-> ("file", path) | ("glyph", char) | ("letter", char).  Cached: resolved once per app/config."""
++    key = hashlib.sha1(json.dumps(app, sort_keys=True).encode()).hexdigest()
++    cache = os.path.join(CACHE, "resolved.json")
++    try:
++        with open(cache, encoding="utf-8") as f:
++            table = json.load(f)
++    except (OSError, ValueError):
++        table = {}
++    hit = table.get(key)
++    if hit and (hit[0] != "file" or os.path.exists(hit[1])):
++        return tuple(hit)
++    spec = app["icon"]
++    result = None
++    if spec.startswith("glyph:"):
++        result = ("glyph", spec[6:])
++    else:
++        path = None
++        if spec:
++            path = find_icon(os.path.expanduser(spec))
++        if not path:
++            name = desktop_icon_name(app)
++            path = find_icon(name) if name else None
++        result = ("file", path) if path else ("letter", app["label"][:1].upper())
++    table[key] = list(result)
++    os.makedirs(CACHE, exist_ok=True)
++    with open(cache, "w", encoding="utf-8") as f:
++        json.dump(table, f)
++    return result
++
++
++def nerd_font():
++    try:
++        out = subprocess.run(["fc-match", "-f", "%{file}", "JetBrainsMono Nerd Font"],
++                             capture_output=True, text=True, timeout=2).stdout.strip()
++        if out and os.path.exists(out):
++            return out
++    except (OSError, subprocess.SubprocessError):
++        pass
++    return None
++
++
++def svg_to_png(path):
++    out = os.path.join(CACHE, "svg-" + hashlib.sha1(path.encode()).hexdigest() + ".png")
++    if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(path):
++        return out
++    os.makedirs(CACHE, exist_ok=True)
++    if shutil.which("rsvg-convert"):
++        cmd = ["rsvg-convert", "-w", "256", "-h", "256", "-o", out, path]
++    else:
++        im = shutil.which("magick") or shutil.which("convert")
++        if not im:
++            return None
++        cmd = [im, "-background", "none", "-density", "384", path, "-resize", "256x256", out]
++    try:
++        subprocess.run(cmd, capture_output=True, timeout=10, check=True)
++    except (OSError, subprocess.SubprocessError):
++        return None
++    return out if os.path.exists(out) else None
++
++
++def render(app, base, running, col):
++    """The canvas Waybar shows: icon (128x128) + indicator strip. Cached by everything that changes the picture."""
++    from PIL import Image, ImageDraw, ImageFont
++    kind, val = base
++    stamp = os.path.getmtime(val) if kind == "file" and os.path.exists(val) else 0
++    key = hashlib.sha1(json.dumps([kind, val, stamp, bool(running), col["primary"], col["on-primary"],
++                                   CANVAS_W, CANVAS_H]).encode()).hexdigest()
++    out = os.path.join(CACHE, key + ".png")
++    if os.path.exists(out):
++        return out
++    os.makedirs(CACHE, exist_ok=True)
++    canvas = Image.new("RGBA", (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
++    img = None
++    if kind == "file":
++        try:
++            src = svg_to_png(val) if val.lower().endswith(".svg") else val
++            if src:
++                img = Image.open(src).convert("RGBA")
++                img.thumbnail((120, 120), Image.LANCZOS)
++        except Exception:                                  # unreadable icon -> letter tile below
++            img = None
++        if img is None:
++            val = app["label"][:1].upper()
++            kind = "letter"
++    if img is None:                                        # glyph / letter tile: rounded square in the accent color
++        tile = Image.new("RGBA", (112, 112), (0, 0, 0, 0))
++        d = ImageDraw.Draw(tile)
++        d.rounded_rectangle((0, 0, 111, 111), radius=26, fill=col["primary"])
++        fontfile = nerd_font()
++        try:
++            font = ImageFont.truetype(fontfile, 70) if fontfile else ImageFont.load_default(size=70)
++        except Exception:
++            font = ImageFont.load_default()
++        box = d.textbbox((0, 0), val, font=font)
++        d.text(((112 - (box[2] - box[0])) / 2 - box[0], (112 - (box[3] - box[1])) / 2 - box[1]), val,
++               font=font, fill=col["on-primary"])
++        img = tile
++    canvas.alpha_composite(img, ((CANVAS_W - img.width) // 2, (128 - img.height) // 2))
++    if running:
++        d = ImageDraw.Draw(canvas)
++        d.rounded_rectangle((CANVAS_W // 2 - 15, 134, CANVAS_W // 2 + 15, 140), radius=3, fill=col["primary"])
++    canvas.save(out)
++    return out
++
++
++def icon(app_id):
++    _, app = find_app(app_id)
++    col = read_colors()
++    running = bool(windows_of(app))
++    try:
++        path = render(app, resolve_icon(app), running, col)
++    except Exception as e:                                 # never leave Waybar with a traceback
++        print(f"dock icon {app_id}: {e}", file=sys.stderr)
++        return
++    print(path)
++    print(app["label"] + ("  (running)" if running else ""))
++
++
++# ----------------------------------------------------------------------------------------------
++# auto-hide
++# ----------------------------------------------------------------------------------------------
++def dock_pids():
++    """Process ids of the dock's Waybar (the one started with dock.jsonc); killed-but-not-reaped ones are skipped."""
++    out = []
++    for d in os.listdir("/proc"):
++        if not d.isdigit():
++            continue
++        try:
++            with open(f"/proc/{d}/stat", encoding="utf-8", errors="ignore") as f:
++                stat = f.read()
++            comm = stat[stat.index("(") + 1:stat.rindex(")")]
++            state = stat[stat.rindex(")") + 2:][:1]
++            if comm != "waybar" or state == "Z":
++                continue
++            with open(f"/proc/{d}/cmdline", "rb") as f:
++                if b"dock.jsonc" in f.read():
++                    out.append(int(d))
++        except (OSError, ValueError):
++            continue
++    return out
++
++
++_stopping = {}          # pids we sent SIGTERM to: they still exist for a moment but must not count as "running"
++
++
++def live_dock_pids():
++    now = time.time()
++    pids = dock_pids()
++    for pid in list(_stopping):
++        if pid not in pids or now - _stopping[pid] > 3:
++            _stopping.pop(pid, None)
++    return [p for p in pids if p not in _stopping]
++
++
++def dock_start():
++    """slide style: start the dock's Waybar (the layer is mapped -> Hyprland slides it in)."""
++    if live_dock_pids():
++        return
++    try:
++        subprocess.Popen(["waybar", "-c", OUT_JSON, "-s", os.path.join(os.path.dirname(OUT_JSON), "dock-style.css")],
++                         start_new_session=True, stdin=subprocess.DEVNULL,
++                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
++    except OSError as e:
++        print(f"dock autohide: cannot start waybar: {e}", file=sys.stderr)
++
++
++def dock_stop():
++    """slide style: stop it (the layer is unmapped -> Hyprland slides it out)."""
++    for pid in live_dock_pids():
++        try:
++            os.kill(pid, signal.SIGTERM)
++            _stopping[pid] = time.time()
++        except OSError:
++            pass
++
++
++def tell_dock(show):
++    """SIGUSR1 = show, SIGUSR2 = hide (configured in dock.jsonc). Repeating either is harmless."""
++    for pid in dock_pids():
++        try:
++            os.kill(pid, signal.SIGUSR1 if show else signal.SIGUSR2)
++        except OSError:
++            pass
++
++
++def hypr_socket():
++    override = os.environ.get("DOCK_HYPR_SOCK")
++    if override:
++        return override
++    base = os.path.join(RUNTIME, "hypr")
++    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
++    if sig and os.path.exists(os.path.join(base, sig, ".socket.sock")):
++        return os.path.join(base, sig, ".socket.sock")
++    found = glob.glob(os.path.join(base, "*", ".socket.sock"))      # started from somewhere without the variable
++    return max(found, key=os.path.getmtime) if found else None
++
++
++def hypr_ask(path, command):
++    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sk:
++        sk.settimeout(1.0)
++        sk.connect(path)
++        sk.sendall(command.encode())
++        data = b""
++        while True:
++            chunk = sk.recv(65536)
++            if not chunk:
++                break
++            data += chunk
++    return data.decode()
++
++
++def logical_monitors(path):
++    out = []
++    for m in json.loads(hypr_ask(path, "j/monitors")):
++        w, h, sc = m["width"], m["height"], m.get("scale", 1) or 1
++        if m.get("transform", 0) in (1, 3, 5, 7):            # rotated 90 / 270
++            w, h = h, w
++        out.append((m["x"], m["y"], w / sc, h / sc))
++    return out
++
++
++def autohide():
++    s, apps = parse_conf()
++    width, height, margin = geometry(s, apps)
++    style = autohide_mode()
++    if style == "off":
++        print("dock autohide: auto-hide is switched off", file=sys.stderr)
++        return 0
++    slide = style == "slide"
++    hide_delay = int(s["autohide-delay"]) / 1000.0
++    reveal_delay = 0.12
++
++    def reveal():
++        dock_start() if slide else tell_dock(True)
++
++    def conceal():
++        dock_stop() if slide else tell_dock(False)
++
++    def reassert(shown):                                    # repeating is harmless; repairs any drift
++        if shown:
++            reveal()
++        else:
++            conceal()
++
++    path = hypr_socket()
++    try:
++        if not path:
++            raise OSError("no Hyprland socket")
++        hypr_ask(path, "cursorpos")
++    except OSError as e:
++        print(f"dock autohide: cannot talk to Hyprland ({e}); leaving the dock visible", file=sys.stderr)
++        reveal()
++        return 1
++
++    if slide:
++        signal.signal(signal.SIGCHLD, signal.SIG_IGN)       # the Waybar children are reaped automatically
++
++    def on_term(*_):
++        if not slide:                                       # instant: never leave the dock hidden behind us
++            tell_dock(True)                                 # (slide: panels.sh stops the dock itself)
++        sys.exit(0)
++    signal.signal(signal.SIGTERM, on_term)
++
++    shown, since_in, since_out, last_tell, failures = False, None, None, 0.0, 0
++    mons, mons_t = [], 0.0
++    half = width / 2 + 60                                   # reveal / stay zone: a bit wider than the dock
++    while True:
++        now = time.time()
++        try:
++            x, y = (float(v) for v in hypr_ask(path, "cursorpos").split(","))
++            if now - mons_t > 2:
++                mons, mons_t = logical_monitors(path), now
++            failures = 0
++        except (OSError, ValueError):
++            failures += 1
++            if failures > 30:
++                print("dock autohide: lost the Hyprland socket; leaving the dock visible", file=sys.stderr)
++                reveal()
++                return 1
++            time.sleep(0.2)
++            continue
++        in_trigger = in_dock = False
++        for left, top, w, h in mons:
++            if left <= x < left + w and top <= y < top + h:
++                bottom, cx = top + h, left + w / 2
++                in_trigger = y >= bottom - 2 and abs(x - cx) <= half
++                in_dock = y >= bottom - (height + margin + 10) and abs(x - cx) <= half + 20
++                break
++        if not shown:
++            if in_trigger:
++                since_in = since_in or now
++                if now - since_in >= reveal_delay:
++                    reveal()
++                    shown, since_in, since_out, last_tell = True, None, None, now
++            else:
++                since_in = None
++        else:
++            if in_dock:
++                since_out = None
++            else:
++                since_out = since_out or now
++                if now - since_out >= hide_delay:
++                    conceal()
++                    shown, since_in, since_out, last_tell = False, None, None, now
++        if now - last_tell > 1.5:
++            reassert(shown)
++            last_tell = now
++        time.sleep(0.1)
++
++
++# ----------------------------------------------------------------------------------------------
++def main(argv):
++    if len(argv) >= 2 and argv[1] == "gen":
++        gen()
++    elif len(argv) == 3 and argv[1] == "icon":
++        icon(argv[2])
++    elif len(argv) >= 2 and argv[1] == "autohide":
++        return autohide()
++    elif len(argv) >= 2 and argv[1] == "autohide-state":
++        print("on" if autohide_enabled() else "off")
++    elif len(argv) >= 2 and argv[1] == "autohide-mode":
++        print(autohide_mode())
++    elif len(argv) >= 3 and argv[1] == "launch":
++        mode = "new" if argv[2] == "--new" else "close" if argv[2] == "--close" else "focus"
++        launch(argv[-1], mode)
++    else:
++        print(__doc__)
++        return 2
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main(sys.argv))
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/panels.sh dotfiles-baru1.2/scripts/panels.sh
+--- /tmp/orig/dotfiles-baru1.2/scripts/panels.sh	1970-01-01 00:00:00.000000000 +0000
++++ dotfiles-baru1.2/scripts/panels.sh	2026-11-30 22:35:53.037315756 +0000
+@@ -0,0 +1,170 @@
++#!/usr/bin/env bash
++# panels.sh - switch the Waybar BAR and the Waybar DOCK on and off, each on its own.
++#
++#   panels.sh menu                   rofi menu (SUPER + SHIFT + D): bar, dock, both, dock auto-hide
++#   panels.sh toggle bar|dock|both   flip one (or both)
++#   panels.sh on|off  bar|dock|both  set one (or both) directly
++#   panels.sh status [bar|dock]      print "on"/"off" (the saved choice) and whether it is running
++#   panels.sh start                  start every panel that is switched on and not running (login autostart)
++#   panels.sh reload                 start what is missing, reload the style/config of what runs (theme switch)
++#   panels.sh restart bar|dock       stop and start again (e.g. after editing dock-apps.conf)
++#   panels.sh autohide on|off|toggle|status   dock auto-hide (hides until the mouse touches the bottom edge)
++#   panels.sh refresh                after a color / blur change: bar reloads, dock reloads or restarts
++#   panels.sh running bar|dock       exit status 0 if that panel is running (used by other scripts)
++#
++# The bar and the dock are two separate `waybar` processes. They are told apart by their command line
++# (the dock is started with dock.jsonc), so switching ONE off sends SIGTERM to that process only.
++# The choice is remembered in ~/.cache/panel-bar and ~/.cache/panel-dock (default: both on), so the next login
++# starts only what you left switched on. Auto-hide is remembered in ~/.cache/dock-autohide (default: the
++# @autohide line of dock-apps.conf). With auto-hide a small watcher (dock.py autohide) runs next to the dock.
++# Auto-hide style "slide" (default): the WATCHER starts and stops the dock's Waybar, which is what lets Hyprland
++# slide it in and out, so while the dock is hidden there is no dock process at all, only the watcher.
++# That is why "is the dock active" means: its Waybar OR its watcher is running.
++set -u
++WB="$HOME/.config/waybar"
++CACHE="$HOME/.cache"
++SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
++DOCKPY="$SELF_DIR/dock.py"
++
++pids() {   # pids bar|dock -> process ids of that panel
++    local pid args
++    for pid in $(pgrep -x waybar 2> /dev/null); do
++        [ "$(awk '{print $3}' "/proc/$pid/stat" 2> /dev/null)" = Z ] && continue      # a killed process waiting to be reaped
++        args=$({ tr '\0' ' ' < "/proc/$pid/cmdline"; } 2> /dev/null) || continue      # the process may exit right now
++        case "$args" in
++            *dock.jsonc*) [ "$1" = dock ] && echo "$pid" ;;
++            *)            [ "$1" = bar ]  && echo "$pid" ;;
++        esac
++    done
++}
++is_running() {
++    if [ "$1" = dock ]; then [ -n "$(pids dock)" ] || [ -n "$(watcher_pids)" ]; else [ -n "$(pids "$1")" ]; fi
++}
++choice() { local c; c=$(cat "$CACHE/panel-$1" 2> /dev/null); [ "$c" = off ] && echo off || echo on; }
++save()   { mkdir -p "$CACHE"; echo "$2" > "$CACHE/panel-$1"; }
++
++autohide_state() { python3 "$DOCKPY" autohide-state 2> /dev/null || echo off; }
++autohide_mode()  { python3 "$DOCKPY" autohide-mode 2> /dev/null || echo off; }     # off | slide | instant
++watcher_pids()   { pgrep -f "dock\\.py autohide\$" 2> /dev/null; }
++start_watcher()  { [ -z "$(watcher_pids)" ] && setsid -f python3 "$DOCKPY" autohide > /dev/null 2>&1; return 0; }
++stop_watcher()   { local w; w=$(watcher_pids); [ -n "$w" ] && kill $w 2> /dev/null; return 0; }
++
++sync_dock_style() {   # dock-style.css follows the shape (cube / capsule) of the bar's style.css
++    local shape=capsule
++    case "$(readlink -f "$WB/style.css" 2> /dev/null)" in *theme2.css) shape=cube ;; esac
++    ln -sfn "$WB/dock-$shape.css" "$WB/dock-style.css"
++}
++
++start_panel() {   # start_panel bar|dock
++    is_running "$1" && return 0
++    case "$1" in
++        bar)  setsid -f waybar -c "$WB/config.jsonc" -s "$WB/style.css" > /dev/null 2>&1 ;;
++        dock) sync_dock_style
++              python3 "$DOCKPY" gen || { echo "panels: could not write dock.jsonc" >&2; return 1; }
++              case "$(autohide_mode)" in
++                  slide)   start_watcher ;;      # the watcher starts / stops the dock itself: that is what slides
++                  instant) setsid -f waybar -c "$WB/dock.jsonc" -s "$WB/dock-style.css" > /dev/null 2>&1
++                           start_watcher ;;
++                  *)       setsid -f waybar -c "$WB/dock.jsonc" -s "$WB/dock-style.css" > /dev/null 2>&1 ;;
++              esac ;;
++    esac
++}
++stop_panel() {    # stop_panel bar|dock  -> SIGTERM to THAT panel only
++    local p n=0
++    if [ "$1" = dock ]; then       # watcher first, and wait for it, so it cannot start the dock again behind our back
++        stop_watcher
++        while [ -n "$(watcher_pids)" ] && [ $n -lt 20 ]; do sleep 0.05; n=$((n+1)); done
++        n=0
++    fi
++    p=$(pids "$1"); [ -z "$p" ] && return 0
++    kill $p 2> /dev/null
++    while [ -n "$(pids "$1")" ] && [ $n -lt 20 ]; do sleep 0.1; n=$((n+1)); done
++    [ -n "$(pids "$1")" ] && kill -9 $(pids "$1") 2> /dev/null
++    return 0
++}
++reload_panel() {  # reload_panel bar|dock : style + config in place, no restart
++    is_running "$1" || return 0
++    local p; p=$(pids "$1")
++    if [ "$1" = dock ]; then
++        sync_dock_style
++        if [ "$(autohide_state)" = on ]; then
++            # with auto-hide SIGUSR2 means "hide", not "reload": restart instead (the dock is hidden most of the time anyway)
++            stop_panel dock; start_panel dock
++            return 0
++        fi
++        python3 "$DOCKPY" gen
++    fi
++    [ -n "$p" ] && kill -USR2 $p 2> /dev/null
++}
++
++targets() { case "${1:-}" in bar) echo bar ;; dock) echo dock ;; both|all) echo "bar dock" ;; *) return 1 ;; esac; }
++say() { command -v notify-send > /dev/null && notify-send -t 2500 "Panels" "$1"; }
++
++set_panel() {     # set_panel bar|dock on|off
++    save "$1" "$2"
++    if [ "$2" = on ]; then start_panel "$1"; else stop_panel "$1"; fi
++}
++
++menu() {
++    local PROMPT="Bar and Dock" bar dock b d a both_label both_cmd pick
++    # same trick as the other menus: calling it again while it is open closes it
++    pgrep -f "rofi -dmenu -p $PROMPT" > /dev/null && { pkill -f "rofi -dmenu -p $PROMPT"; return; }
++    bar=$(choice bar); dock=$(choice dock)
++    [ "$bar" = on ]  && b="Bar:  on   (turn off)" || b="Bar:  off   (turn on)"
++    [ "$dock" = on ] && d="Dock: on   (turn off)" || d="Dock: off   (turn on)"
++    [ "$(autohide_state)" = on ] && a="Dock auto-hide: on   (turn off)" || a="Dock auto-hide: off   (turn on)"
++    if [ "$bar" = on ] && [ "$dock" = on ]; then both_label="Turn both off"; both_cmd="off"; else both_label="Turn both on"; both_cmd="on"; fi
++    pick=$(printf '%s\n%s\n%s\n%s\n' "󰍜  $b" "󰕮  $d" "󰘖  $a" "󰐥  $both_label" |
++        rofi -dmenu -i -p "$PROMPT" -format i -theme "$HOME/.config/rofi/styles/theme-switcher.rasi")
++    case "$pick" in
++        0) "$0" toggle bar ;;
++        1) "$0" toggle dock ;;
++        2) "$0" autohide toggle ;;
++        3) "$0" "$both_cmd" both ;;
++    esac
++}
++
++cmd="${1:-menu}"; shift || true
++case "$cmd" in
++    menu)    menu ;;
++    toggle)  t=$(targets "${1:-}") || { echo "usage: panels.sh toggle bar|dock|both" >&2; exit 2; }
++             msg=""
++             if [ "$t" = "bar dock" ]; then        # "both": all on -> all off, anything else -> all on
++                 if [ "$(choice bar)" = on ] && [ "$(choice dock)" = on ]; then want=off; else want=on; fi
++                 for x in $t; do set_panel "$x" "$want"; done
++                 msg="bar and dock $want"
++             else
++                 if [ "$(choice "$t")" = on ]; then set_panel "$t" off; msg="$t off"; else set_panel "$t" on; msg="$t on"; fi
++             fi
++             say "$msg" ;;
++    on|off)  t=$(targets "${1:-}") || { echo "usage: panels.sh $cmd bar|dock|both" >&2; exit 2; }
++             for x in $t; do set_panel "$x" "$cmd"; done ;;
++    status)  for x in $(targets "${1:-both}"); do printf '%s: %s (%s)\n' "$x" "$(choice "$x")" "$(is_running "$x" && echo running || echo stopped)"; done
++             [ "${1:-both}" != bar ] && printf 'dock auto-hide: %s (%s)\n' "$(autohide_state)" "$(autohide_mode)" ;;
++    autohide) case "${1:-status}" in
++                  status) autohide_state ;;
++                  on|off|toggle)
++                      cur=$(autohide_state); new="${1}"
++                      [ "$new" = toggle ] && { [ "$cur" = on ] && new=off || new=on; }
++                      mkdir -p "$CACHE"; echo "$new" > "$CACHE/dock-autohide"
++                      # the dock's config depends on it (hidden start, exclusive zone, signals): restart it if it runs
++                      if is_running dock; then stop_panel dock; start_panel dock; fi
++                      say "dock auto-hide $new" ;;
++                  *) echo "usage: panels.sh autohide on|off|toggle|status" >&2; exit 2 ;;
++              esac ;;
++    refresh) [ -n "$(pids bar)" ] && kill -USR2 $(pids bar) 2> /dev/null
++             if is_running dock; then
++                 if [ "$(autohide_state)" = on ]; then stop_panel dock; start_panel dock; else kill -USR2 $(pids dock) 2> /dev/null; fi   # autohide: SIGUSR2 would mean "hide"
++             fi ;;
++    start)   for x in bar dock; do [ "$(choice "$x")" = on ] && start_panel "$x"; done ;;
++    reload)  for x in bar dock; do
++                 if [ "$(choice "$x")" = on ]; then
++                     if is_running "$x"; then reload_panel "$x"; else start_panel "$x"; fi
++                 fi
++             done ;;
++    restart) t=$(targets "${1:-}") || { echo "usage: panels.sh restart bar|dock|both" >&2; exit 2; }
++             for x in $t; do stop_panel "$x"; [ "$(choice "$x")" = on ] && start_panel "$x"; done ;;
++    running) [ "${1:-}" = bar ] || [ "${1:-}" = dock ] || exit 2; is_running "$1" ;;
++    -h|--help) sed -n '2,/^set -u/p' "$0" | sed '$d; s/^# \{0,1\}//' ;;
++    *) echo "panels.sh: unknown command '$cmd' (try --help)" >&2; exit 2 ;;
++esac
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/waybar.sh dotfiles-baru1.2/scripts/waybar.sh
+--- /tmp/orig/dotfiles-baru1.2/scripts/waybar.sh	2026-11-27 21:17:30.000000000 +0000
++++ dotfiles-baru1.2/scripts/waybar.sh	2026-11-29 18:51:19.903381980 +0000
+@@ -21,14 +21,12 @@
+     # --- Rofi: switch the global shape (re-read every time rofi opens, no reload needed) ---
+     ln -sf "$ROFI_SHARED/shape-$shape.rasi" "$ROFI_SHARED/shape.rasi"
+ 
+-    # --- Waybar ---
++    # --- Waybar: the bar AND the dock (dock-style.css follows the same shape) ---
+     ln -sf "$WAYBAR_DIR/$waybar_css" "$WAYBAR_DIR/style.css"
+-    if pgrep -x waybar > /dev/null; then
+-        pkill -SIGUSR2 -x waybar          # reload style + config in place: no restart, no flicker
+-    else
+-        nohup waybar >/dev/null 2>&1 &
+-        disown
+-    fi
++    ln -sfn "$WAYBAR_DIR/dock-$shape.css" "$WAYBAR_DIR/dock-style.css"
++    # panels.sh reloads style + config in place (no restart, no flicker) for the panels that are running, and
++    # starts the ones that are switched on but not running. A panel you switched OFF stays off.
++    "$HOME/scripts/panels.sh" reload
+ 
+     # --- SwayNC ---
+     ln -sf "$SWAYNC_DIR/$swaync_css" "$SWAYNC_DIR/style.css"
+@@ -47,11 +45,11 @@
+     ln -sf "$HYPR_DIR/hyprlock-shape-$shape.conf" "$HYPR_DIR/hyprlock-shape.conf"
+ }
+ 
+-options="Theme 1 (Capsule)\nTheme 2 (Cube)\nDeactivate"
++options="Theme 1 (Capsule)\nTheme 2 (Cube)\nBar and Dock"
+ chosen=$(echo -e "$options" | rofi -dmenu -p "$PROMPT" -no-custom -theme "$ROFI_THEME")
+ 
+ case "$chosen" in
+     "Theme 1 (Capsule)") apply_theme "theme1.css" "style-capsule.css" "capsule" ;;
+     "Theme 2 (Cube)")    apply_theme "theme2.css" "style-cube.css"    "cube" ;;
+-    "Deactivate")        pkill -x waybar ;;
++    "Bar and Dock")      "$HOME/scripts/panels.sh" menu ;;   # switch the bar / the dock on or off, one at a time
+ esac
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/check-contrast.py dotfiles-baru1.2/tools/check-contrast.py
+--- /tmp/orig/dotfiles-baru1.2/tools/check-contrast.py	1970-01-01 00:00:00.000000000 +0000
++++ dotfiles-baru1.2/tools/check-contrast.py	2026-11-29 07:13:35.762068856 +0000
+@@ -0,0 +1,104 @@
++#!/usr/bin/env python3
++"""check-contrast.py - measure the contrast of every text/background pair the UI uses.
++
++    tools/check-contrast.py                      uses ~/walls/*  (or walls/ of this repo if ~/walls is empty)
++    tools/check-contrast.py a.jpg b.png          only these images
++
++For every wallpaper x mode (dark/light) x blur (off/on) it builds the scheme with colorgen.py and prints
++the WORST value of each pair over all of them. Exit code 1 if a pair is below its limit.
++
++Limits: text 4.5:1 (WCAG AA), "on/off" state difference and selection vs. its row 2.4:1 (the geometric
++maximum when a state must stay distinct from BOTH the surface and the "on" color, see colorgen.balanced_between).
++Glass (blur on) is checked against the worst possible blurred backdrop: pure black and pure white wallpaper.
++"""
++import glob
++import os
++import sys
++
++HERE = os.path.dirname(os.path.abspath(__file__))
++sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
++import colorgen as cg  # noqa: E402
++
++
++def collect(args):
++    if args:
++        return args
++    for d in (os.path.expanduser("~/walls"), os.path.join(HERE, "..", "walls")):
++        files = []
++        for ext in ("jpg", "jpeg", "png", "webp"):
++            files += glob.glob(os.path.join(d, "**", f"*.{ext}"), recursive=True)
++        if files:
++            return sorted(files)
++    return []
++
++
++# (label, background token or "ui:<role>", foreground token, limit)
++PAIRS = [
++    ("text on panel",                         "surface",                   "on_surface",               4.5),
++    ("text on card",                          "surface_container_high",    "on_surface",               4.5),
++    ("muted text on card",                    "surface_container_high",    "on_surface_variant",       4.5),
++    ("rofi/swaync: selected row text",        "primary",                   "on_primary",               4.5),
++    ("rofi: selected row vs panel",           "surface",                   "primary",                  3.0),
++    ("rofi: active row (connected) text",     "secondary_container",       "on_secondary_container",   4.5),
++    ("rofi: urgent row text",                 "error_container",           "on_error_container",        4.5),
++    ("rofi: selected+active text",            "tertiary",                  "on_tertiary",              4.5),
++    ("rofi: selected+urgent text",            "error",                     "on_error",                 4.5),
++    ("waybar: inactive dot vs bar",           "surface",                   "state_inactive",           2.4),
++    ("waybar: inactive vs ACTIVE dot",        "state_inactive",            "primary",                  2.4),
++    ("hover button text",                     "primary",                   "on_primary",               4.5),
++    ("danger button text",                    "error",                     "on_error",                 4.5),
++    ("battery charging on bar",               "surface",                   "success",                  3.0),
++    ("battery critical on bar",               "surface",                   "error",                    3.0),
++]
++
++
++def worst_glass(c, mode, role, fg_token):
++    """Lowest contrast of the text over the glass, over a pure black / mid-gray / pure white blurred backdrop."""
++    rgb, a = cg.ui_surfaces(c, mode, True)[role]
++    low = 99.0
++    for back in (0.0, 0.5, 1.0):
++        comp = tuple(a * x + (1 - a) * back for x in rgb)
++        low = min(low, cg.contrast(comp, c[fg_token]))
++    return low
++
++
++def main():
++    files = collect(sys.argv[1:])
++    if not files:
++        print("no wallpapers found", file=sys.stderr)
++        return 2
++    worst = {}
++    worst_glass_panel = {}
++    for path in files:
++        try:
++            found = cg.dominant_colors(path)
++        except Exception as e:  # noqa: BLE001
++            print(f"skip {path}: {e}", file=sys.stderr)
++            continue
++        sh, sc, th = cg.pick_seed(found)
++        for mode in ("dark", "light"):
++            c = cg.build_scheme(sh, sc, th, mode)
++            for label, bgk, fgk, lim in PAIRS:
++                v = cg.contrast(c[bgk], c[fgk])
++                key = (label, mode)
++                if key not in worst or v < worst[key][0]:
++                    worst[key] = (v, os.path.basename(path), lim)
++            for role, fg in (("panel", "on_surface"), ("card", "on_surface")):
++                v = worst_glass(c, mode, role, fg)
++                key = (f"GLASS {role}: text, worst backdrop", mode)
++                if key not in worst_glass_panel or v < worst_glass_panel[key][0]:
++                    worst_glass_panel[key] = (v, os.path.basename(path), 3.0)
++    bad = 0
++    print(f"{len(files)} wallpaper(s) checked. Worst value over all of them:\n")
++    print(f"{'pair':44s} {'mode':6s} {'worst':>6s} {'limit':>6s}  wallpaper")
++    for table in (worst, worst_glass_panel):
++        for (label, mode), (v, wall, lim) in sorted(table.items(), key=lambda kv: (kv[0][0], kv[0][1])):
++            flag = "" if v >= lim else "  <-- BELOW LIMIT"
++            bad += v < lim
++            print(f"{label:44s} {mode:6s} {v:6.2f} {lim:6.1f}  {wall}{flag}")
++    print("\nOK" if not bad else f"\n{bad} pair(s) below the limit")
++    return 1 if bad else 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/check-theme-refs.py dotfiles-baru1.2/tools/check-theme-refs.py
+--- /tmp/orig/dotfiles-baru1.2/tools/check-theme-refs.py	1970-01-01 00:00:00.000000000 +0000
++++ dotfiles-baru1.2/tools/check-theme-refs.py	2026-11-29 18:51:41.153220393 +0000
+@@ -0,0 +1,127 @@
++#!/usr/bin/env python3
++"""check-theme-refs.py - catch broken color references in the Rofi / Waybar / SwayNC styles BEFORE you see them.
++
++    tools/check-theme-refs.py
++
++Builds the color files with colorgen.py for dark/light x blur off/on (from walls/default.jpg, or any image given
++as the first argument) and checks, for every combination, that:
++  * every  @name  and  var(name)  used in a .rasi file is defined (in the file itself or in something it @imports)
++  * every  @name  used in a Waybar / SwayNC .css file is defined (@define-color, or in the generated colors css)
++  * the generated rofi / css files contain the tokens the styles need
++Rofi / GTK stay the final judge of syntax; this finds the typical "renamed a token, forgot a file" mistakes.
++Exit code 1 if anything is unresolved.
++"""
++import glob
++import os
++import re
++import subprocess
++import sys
++import tempfile
++
++ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
++CONFIG = os.path.join(ROOT, "config")
++
++RASI_DECL = re.compile(r"(?<![\w-])([A-Za-z][\w-]*)\s*:\s*[^;{}]+;")
++RASI_REF = re.compile(r"@([A-Za-z][\w-]*)|var\(\s*([A-Za-z][\w-]*)")
++RASI_IMPORT = re.compile(r'@import\s+"([^"]+)"')
++CSS_DEF = re.compile(r"@define-color\s+([\w-]+)")
++CSS_REF = re.compile(r"(?<![\w-])@([A-Za-z][\w-]*)")
++CSS_IMPORT = re.compile(r"@import\s+(?:url\()?['\"]([^'\"]+)['\"]")
++KEYWORDS = {"import", "theme", "define-color"}
++
++
++def strip_comments(s):
++    s = re.sub(r"/\*.*?\*/", "", s, flags=re.S)
++    return re.sub(r"(?m)^\s*//.*$", "", s)
++
++
++def resolve(path, home, relative_to):
++    path = path.replace("__HOME__", home)
++    if path.startswith("~"):
++        path = home + path[1:]
++    if not os.path.isabs(path):
++        for base in (relative_to, os.path.join(home, ".config", "rofi")):
++            if os.path.exists(os.path.join(base, path)):
++                return os.path.join(base, path)
++    return path
++
++
++def rasi_defs(path, home, seen=None):
++    seen = seen if seen is not None else set()
++    if path in seen or not os.path.exists(path):
++        return set(), [path] if not os.path.exists(path) else []
++    seen.add(path)
++    text = strip_comments(open(path, encoding="utf-8").read())
++    names = {m.group(1) for m in RASI_DECL.finditer(text)}
++    missing = []
++    for imp in RASI_IMPORT.findall(text):
++        sub, miss = rasi_defs(resolve(imp, home, os.path.dirname(path)), home, seen)
++        names |= sub
++        missing += miss
++    return names, missing
++
++
++def css_defs(path, home, seen=None):
++    seen = seen if seen is not None else set()
++    if path in seen or not os.path.exists(path):
++        return set(), [path] if not os.path.exists(path) else []
++    seen.add(path)
++    text = strip_comments(open(path, encoding="utf-8").read())
++    names = set(CSS_DEF.findall(text))
++    missing = []
++    for imp in CSS_IMPORT.findall(text):
++        sub, miss = css_defs(resolve(imp, home, os.path.dirname(path)), home, seen)
++        names |= sub
++        missing += miss
++    return names, missing
++
++
++def main():
++    image = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "walls", "default.jpg")
++    problems = 0
++    for mode in ("dark", "light"):
++        for blur in ("off", "on"):
++            with tempfile.TemporaryDirectory() as home:
++                wal = os.path.join(home, ".cache", "wal")
++                subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "colorgen.py"), "--image", image,
++                                "--mode", mode, "--blur", blur, "--out", wal], check=True)
++                # a fake ~/.config/rofi with the shape file the theme switcher would link
++                rofi_home = os.path.join(home, ".config", "rofi")
++                os.makedirs(rofi_home)
++                subprocess.run(["cp", "-r", os.path.join(CONFIG, "rofi", "shared"), rofi_home], check=True)
++                shutil_link = os.path.join(rofi_home, "shared", "shape.rasi")
++                os.replace(os.path.join(rofi_home, "shared", "shape-capsule.rasi"), shutil_link)
++                tag = f"[{mode}, blur {blur}]"
++                for rasi in sorted(glob.glob(os.path.join(CONFIG, "rofi", "styles", "*.rasi"))):
++                    defs, missing = rasi_defs(rasi, home)
++                    text = strip_comments(open(rasi, encoding="utf-8").read())
++                    refs = {a or b for a, b in RASI_REF.findall(text)} - KEYWORDS
++                    bad = sorted(refs - defs)
++                    for m in missing:
++                        print(f"{tag} {os.path.basename(rasi)}: @import target not found: {m}")
++                        problems += 1
++                    if bad:
++                        print(f"{tag} {os.path.basename(rasi)}: undefined {bad}")
++                        problems += 1
++                css_files = (glob.glob(os.path.join(CONFIG, "waybar", "theme*.css")) +
++                             glob.glob(os.path.join(CONFIG, "waybar", "dock-*.css")) +
++                             glob.glob(os.path.join(CONFIG, "swaync", "style-*.css")))
++                for css in sorted(css_files):
++                    defs, missing = css_defs(css, home)
++                    text = strip_comments(open(css, encoding="utf-8").read())
++                    refs = set(CSS_REF.findall(text)) - KEYWORDS
++                    bad = sorted(refs - defs)
++                    for m in missing:
++                        print(f"{tag} {os.path.basename(css)}: @import target not found: {m}")
++                        problems += 1
++                    if bad:
++                        print(f"{tag} {os.path.basename(css)}: undefined {bad}")
++                        problems += 1
++    n_rasi = len(glob.glob(os.path.join(CONFIG, "rofi", "styles", "*.rasi")))
++    print(f"checked {n_rasi} rasi + {len(css_files)} css files x 4 color states: " +
++          ("all references resolve" if not problems else f"{problems} problem(s)"))
++    return 1 if problems else 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/sync-from-home.sh dotfiles-baru1.2/tools/sync-from-home.sh
+--- /tmp/orig/dotfiles-baru1.2/tools/sync-from-home.sh	2026-11-27 21:17:30.000000000 +0000
++++ dotfiles-baru1.2/tools/sync-from-home.sh	2026-11-29 18:51:41.151362306 +0000
+@@ -11,7 +11,7 @@
+ # files that exist only on your machine
+ skip() {
+     case "$1" in
+-        */waybar/style.css|*/swaync/style.css|*/rofi/shared/shape.rasi|*/hypr/theme.lua|*/hypr/hyprlock-shape.conf|*/hypr/local.lua) return 0 ;;
++        */waybar/style.css|*/swaync/style.css|*/rofi/shared/shape.rasi|*/hypr/theme.lua|*/hypr/hyprlock-shape.conf|*/hypr/local.lua|*/hypr/blur.lua|*/waybar/dock-style.css|*/waybar/dock.jsonc) return 0 ;;
+         *.bak|*__pycache__*|*.pyc|*~) return 0 ;;
+     esac
+     return 1
