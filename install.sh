@@ -437,6 +437,7 @@ After the reboot:
   * your wallpaper and colors are already set; add your own images to ~/walls and press SUPER + W to change the wallpaper
   * SUPER + SHIFT + W switches between the cube and capsule looks
   * SUPER + SHIFT + D switches the bar and the dock on / off (each on its own), SUPER + SHIFT + B the blur
+  * SUPER + ALT + A / R / F: add, remove or pin-the-focused-window apps in the dock (your list: ~/.config/waybar/dock-apps.local.conf)
   * SUPER + ALT + L: one connected bar (dock in the middle) <-> separate bar + dock, SUPER + ALT + P moves it (top / right / bottom / left)
   * monitor layout: ~/.config/hypr/local.lua (samples in local.lua.example)
   Keybindings and customisation: see README.md

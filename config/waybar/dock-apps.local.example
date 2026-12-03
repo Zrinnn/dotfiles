@@ -1,0 +1,113 @@
+# =====================================================================
+# dock-apps.local.example - a TEMPLATE for your own dock list.
+#
+#   1. Copy it:      cp ~/.config/waybar/dock-apps.local.example ~/.config/waybar/dock-apps.local.conf
+#                    (or run  ~/scripts/dock.py init  to start from the default list instead)
+#   2. Edit dock-apps.local.conf: remove the # in front of the apps you want, delete the ones you do not.
+#   3. Apply it:     ~/scripts/panels.sh refresh
+#
+# Your file is never replaced by the installer. While it has an `app` line it REPLACES the default list.
+# The order of the lines is the order in the dock. Apps that are not installed are simply left out.
+#
+# You do not have to remember any of this: SUPER + ALT + A shows every installed app in a searchable menu,
+# SUPER + ALT + R removes one, SUPER + ALT + F pins the app of the focused window.
+# The names below are the usual ones; yours may differ a little: ~/scripts/dock.py pick shows the exact names,
+# or look in /usr/share/applications.   ~/scripts/dock.py check  tells you what is wrong, with the line number.
+#
+# A line:   app NAME                   NAME = the .desktop name, the name in the menu, or a command
+#           app NAME label="Web" icon=firefox class=firefox id=web command="firefox -P work"
+#           app first,second,third     the first installed one is used
+# =====================================================================
+
+# ---------------------------------------------------------------- settings you may want to change
+# @size 34
+# @autohide off
+# @layout unified
+
+# ---------------------------------------------------------------- start here
+# launcher (the rofi app menu), written in the long form: id | class | command | icon | label
+# launcher  | -  | ~/.config/rofi/launchers/launcher.sh | glyph:󰀻 | Library Apps
+
+# --- web browsers
+# app firefox
+# app zen-browser,zen
+# app chromium
+# app brave-browser,brave
+# app google-chrome-stable,google-chrome
+# app vivaldi-stable
+# app librewolf
+# app microsoft-edge-stable
+
+# --- files
+# app dolphin
+# app org.gnome.Nautilus,nautilus
+# app thunar
+# app nemo
+# app pcmanfm-qt
+
+# --- terminals
+# app kitty
+# app Alacritty,alacritty
+# app foot
+# app org.wezfurlong.wezterm,wezterm
+# app org.kde.konsole,konsole
+# app org.gnome.Console,gnome-terminal
+
+# --- code and text
+# app code,code-oss          VS Code / Code - OSS
+# app codium
+# app dev.zed.Zed,zed
+# app sublime_text
+# app org.kde.kate
+# app gedit
+# app nvim                   (a terminal app: it is opened in your terminal automatically)
+# app jetbrains-idea
+# app neovide
+
+# --- chat and mail
+# app discord
+# app org.telegram.desktop,telegram-desktop
+# app signal-desktop
+# app slack
+# app element-desktop
+# app thunderbird
+# app whatsapp-for-linux
+
+# --- music and video
+# app spotify
+# app vlc
+# app mpv
+# app org.kde.elisa
+# app audacious
+# app com.obsproject.Studio,obs
+
+# --- documents
+# app libreoffice-writer
+# app libreoffice-calc
+# app libreoffice-impress
+# app org.onlyoffice.desktopeditors
+# app org.kde.okular
+# app org.pwmt.zathura,zathura
+# app obsidian
+
+# --- graphics
+# app gimp
+# app inkscape
+# app krita
+# app blender
+# app org.kde.kdenlive
+
+# --- system
+# app pavucontrol
+# app blueman-manager
+# app nm-connection-editor
+# app org.kde.systemsettings
+# app btop                   (a terminal app)
+
+# ---------------------------------------------------------------- things that are not installed apps
+# a website as an app (opens in your browser):
+# app mail command="firefox --new-window https://mail.google.com" icon=internet-mail label=Mail class=firefox
+# a script of yours, drawn as an accent-colored tile with a Nerd Font glyph (the glyph after glyph:):
+# app screenshot command="~/scripts/shot.sh" icon="glyph:󰸉" label=Screenshot
+# the rofi wallpaper picker, long form:
+# wallpaper | -  | ~/.config/rofi/launchers/wall-changer.sh | glyph:󰸉 | Wallpapers

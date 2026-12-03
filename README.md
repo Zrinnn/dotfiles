@@ -141,7 +141,7 @@ A macOS-style dock at the bottom of the screen. It is a second `waybar` process 
 |---|---|
 | Switch the bar / the dock on or off | `SUPER + SHIFT + D` (menu: bar, dock, auto-hide, both), or `~/scripts/panels.sh toggle bar\|dock\|both`. Only the one you pick is stopped; your choice is remembered for the next login |
 | Auto-hide | `SUPER + ALT + D`, the menu, or `~/scripts/panels.sh autohide on\|off\|toggle`. **On:** the dock is hidden and **slides up** when the mouse touches the bottom edge (middle of the screen), and **slides down** shortly after the mouse leaves; it floats over windows and takes no screen space. **Off:** always visible. Remembered; default is the `@autohide` line of `dock-apps.conf` |
-| Pinned apps | `~/.config/waybar/dock-apps.conf` (one line per app, explained inside), then `~/scripts/panels.sh restart dock` |
+| Pinned apps | see **Choosing the dock apps** below: `SUPER + ALT + A` / `R` / `F`, or your own file `~/.config/waybar/dock-apps.local.conf` |
 | Click / middle click / right click | focus or start the app / always start a new window / close the app's windows |
 | Auto-hide style | `@autohide-style slide` (default) or `instant` in `dock-apps.conf`. *slide*: a small watcher starts the dock's Waybar when the mouse touches the bottom edge and stops it when the mouse leaves; Hyprland animates that (`hl.layer_rule` for the namespace `dock` in `hyprland.lua`, speed/curve = your `layersIn` / `layersOut` lines), so it takes a moment (Waybar's start-up) to appear. The watcher prepares the icons before it starts the dock (`~/.cache/dock/out-<id>.txt`), so the dock slides in complete instead of filling in icon by icon. *instant*: it appears at once, without animation |
 | Running apps that are not pinned | shown after the pinned ones; the bar under an icon means the app is running |
@@ -149,13 +149,50 @@ A macOS-style dock at the bottom of the screen. It is a second `waybar` process 
 
 The icons are found automatically from the apps' `.desktop` files and your icon theme (`papirus-icon-theme` is a good one). Apps without an icon get a letter tile; `glyph:X` in the config draws a Nerd Font glyph.
 
+## Choosing the dock apps
+
+Anyone can change the apps in the dock, without knowing window classes or icon names.
+
+**The quick way (menus):**
+
+| Keys | What it does |
+|---|---|
+| `SUPER + ALT + A` | a searchable menu of every installed app: pick one and it is pinned |
+| `SUPER + ALT + R` | a menu of the pinned apps: pick one and it is removed |
+| `SUPER + ALT + F` | pins the app of the window you are looking at (works even for apps without a launcher entry) |
+
+The dock updates by itself. The same from a terminal: `~/scripts/dock.py pin firefox`, `dock.py unpin`, `dock.py list` (what the dock uses and what is hidden), `dock.py check` (finds mistakes, with line numbers).
+
+**The file way:** copy the template and edit it:
+
+```
+cp ~/.config/waybar/dock-apps.local.example ~/.config/waybar/dock-apps.local.conf
+```
+
+`dock-apps.local.example` is a catalog of popular apps (browsers, file managers, terminals, editors, chat, music, office, graphics, system tools): remove the `#` in front of the ones you want. One app per line:
+
+```
+app firefox                          # that is all: icon, name, window class and start command are found by themselves
+app firefox label="Web"              # change what you like: id=  class=  command=  icon=  label=
+app zen-browser,firefox,chromium     # several names: the first one that is installed is used
+app mail command="firefox --new-window https://mail.example.com" icon=internet-mail label=Mail class=firefox
+```
+
+Then `~/scripts/panels.sh refresh`. Things to know:
+
+* **Your file is yours.** `dock-apps.local.conf` is never replaced by the installer or touched by git. `dock-apps.conf` (the defaults and the settings) is replaced on update, so do not keep your choices there. As soon as your file has an `app` line it **replaces** the default list; settings such as `@size` in it override the defaults.
+* **Apps that are not installed are left out**, so one list works on every computer (`@hide-missing false` shows them anyway). The default list is one line per *kind* of app (file manager, terminal, browser, editor), each with several names; the first installed one is used.
+* The names come from the `.desktop` files: the file name (`org.kde.dolphin`), the name in the menu (`Dolphin`) or a command all work. If something is wrong, `dock.py check` says which line.
+* `tools/check-dockapps.py` tests all of this on a pretend computer (no rofi or Hyprland needed).
+
 # Customising
 
 * **Monitors and per-device settings:** `~/.config/hypr/local.lua` (created by the installer, never overwritten, ignored by git). Samples are in `config/hypr/local.lua.example`. Run `hyprctl monitors` for your output names.
 * **Wallpapers:** put images (also GIFs) in `~/walls`, sub-folders are fine, then press `SUPER + W`.
 * **Prayer times location:** `~/.config/prayer-times.conf` (`latitude=`, `longitude=`, `method=`), or re-run the installer with `--lat/--lon/--method`.
 * **Sizes:** the SwayNC panel scales with one number (`font-size` in `config/swaync/style-*.css`), the Rofi popups have a `width` at the top of each `.rasi`.
-* **Dock size, auto-hide default and delay, margin:** the `@size`, `@autohide`, `@autohide-delay`, `@margin` lines of `~/.config/waybar/dock-apps.conf` (then `~/scripts/panels.sh restart dock`).
+* **Dock apps:** see *Choosing the dock apps* (menus, or your own `dock-apps.local.conf`).
+* **Dock size, auto-hide default and delay, margin:** the `@size`, `@autohide`, `@autohide-delay`, `@margin` lines; put them in your `dock-apps.local.conf` so an update does not replace them (then `~/scripts/panels.sh refresh`).
 * **Keybindings:** `config/hypr/hyprland.lua`.
 
 ## Troubleshooting

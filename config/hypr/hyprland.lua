@@ -124,6 +124,9 @@ hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("~/scripts/waybar.sh"))
 hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("~/.config/rofi/launchers/colors.sh"))   -- colors menu: dark / light mode, blur
 hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd("~/scripts/panels.sh menu"))              -- bar / dock: switch each on or off
 hl.bind("SUPER + ALT + D",   hl.dsp.exec_cmd("~/scripts/panels.sh autohide toggle"))   -- dock / bar auto-hide on / off
+hl.bind("SUPER + ALT + A",   hl.dsp.exec_cmd("~/scripts/dock.py pick"))                -- dock: pin an installed app (menu)
+hl.bind("SUPER + ALT + R",   hl.dsp.exec_cmd("~/scripts/dock.py unpin"))               -- dock: remove a pinned app (menu)
+hl.bind("SUPER + ALT + F",   hl.dsp.exec_cmd("~/scripts/dock.py pin-active"))          -- dock: pin the focused window's app
 hl.bind("SUPER + ALT + L",   hl.dsp.exec_cmd("~/scripts/panels.sh layout toggle"))     -- split (bar + dock) <-> one connected bar
 hl.bind("SUPER + ALT + P",   hl.dsp.exec_cmd("~/scripts/panels.sh position next"))     -- unified bar: top -> right -> bottom -> left
 hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd("~/scripts/blur.sh toggle"))              -- blur (glass) on / off for Waybar, SwayNC, Rofi

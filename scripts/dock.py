@@ -13,6 +13,14 @@
     dock.py gen-unified         write unified.jsonc + unified-style.css (the "unified" layout, see below)
     dock.py layout | position   print the current layout ("split" / "unified") / position (top bottom left right)
 
+CHOOSING THE APPS (details in dockapps.py and in dock-apps.conf / dock-apps.local.example):
+    dock.py list                the apps the dock uses, and which ones are hidden (not installed)
+    dock.py check               look for mistakes in the lists, with line numbers
+    dock.py pick | unpin        menus: pin an installed app / remove a pinned one  (SUPER + ALT + A / R)
+    dock.py pin NAME...         pin app(s) by name, e.g.  dock.py pin firefox
+    dock.py pin-active          pin the app of the focused window                  (SUPER + ALT + F)
+    dock.py init                create your own list (dock-apps.local.conf) from the defaults
+
 The pinned apps are listed in dock-apps.conf (see that file). Pinned apps are Waybar `image` modules whose icon
 is made here: the app icon on a transparent canvas plus, when the app is running, a small indicator bar in the
 primary color of the current wallpaper palette. Apps that are running but NOT pinned appear through Waybar's
@@ -44,7 +52,7 @@ The on/off choice is kept in ~/.cache/dock-autohide (switch it with `panels.sh a
 the `@autohide` line of dock-apps.conf.
 
 Needs: python-pillow (already needed by colorgen.py). For SVG icons: rsvg-convert or ImageMagick.
-Environment overrides (for testing): DOCK_CONF, DOCK_OUT, DOCK_CACHE, DOCK_WAL, DOCK_CLIENTS_JSON,
+Environment overrides (for testing): DOCK_CONF, DOCK_LOCAL_CONF, DOCK_PANELS, DOCK_ACTIVE_JSON, DOCK_OUT, DOCK_CACHE, DOCK_WAL, DOCK_CLIENTS_JSON,
 DOCK_ICON_ROOTS, DOCK_APP_DIRS, DOCK_ICON_THEME, DOCK_HYPR_SOCK, DOCK_STATE, DOCK_UNI_STATE, DOCK_LAYOUT_STATE,
 DOCK_POS_STATE, DOCK_BAR_CONF, DOCK_UNI_OUT, DOCK_UNI_CSS, DOCK_STYLE_LINK.
 """
@@ -61,10 +69,12 @@ import subprocess
 import sys
 import time
 
+import dockapps                                            # the list of pinned apps: reading, checking, editing
+
 HOME = os.path.expanduser("~")
-CONF = os.environ.get("DOCK_CONF", f"{HOME}/.config/waybar/dock-apps.conf")
+CONF = dockapps.CONF
 OUT_JSON = os.environ.get("DOCK_OUT", f"{HOME}/.config/waybar/dock.jsonc")
-CACHE = os.environ.get("DOCK_CACHE", f"{HOME}/.cache/dock")
+CACHE = dockapps.CACHE
 WAL = os.environ.get("DOCK_WAL", f"{HOME}/.cache/wal")
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
 SELF = os.path.abspath(__file__)
@@ -79,40 +89,30 @@ UNI_CSS = os.environ.get("DOCK_UNI_CSS", f"{HOME}/.config/waybar/unified-style.c
 STYLE_LINK = os.environ.get("DOCK_STYLE_LINK", f"{HOME}/.config/waybar/style.css")  # -> theme1.css (capsule) / theme2.css (cube)
 DEFAULTS = {"size": "38", "exclusive": "true", "margin": "8", "running-slots": "6", "ignore": "",
             "autohide": "on", "autohide-delay": "600", "autohide-style": "slide",
-            "layout": "split", "position": "bottom", "unified-size": "28", "unified-autohide": "off"}
+            "layout": "split", "position": "bottom", "unified-size": "28", "unified-autohide": "off",
+            "hide-missing": "true"}
 CANVAS_W, CANVAS_H = 128, 144          # 128x128 icon + 16px strip for the running indicator
 
 
 # ----------------------------------------------------------------------------------------------
 # config
 # ----------------------------------------------------------------------------------------------
-def parse_conf():
-    """-> (settings dict, [app dict]).  Line formats: `@key value`  or  `id | class,class | command | icon | label`."""
-    settings, apps = dict(DEFAULTS), []
-    with open(CONF, encoding="utf-8") as f:
-        for raw in f:
-            line = raw.strip()
-            if not line or line.startswith("#"):
-                continue
-            line = re.sub(r"\s+#.*$", "", line)
-            if line.startswith("@"):
-                key, _, val = line[1:].partition(" ")
-                settings[key.strip()] = val.strip()
-                continue
-            parts = [p.strip() for p in line.split("|")]
-            parts += [""] * (5 - len(parts))
-            app_id, classes, command, icon, label = parts[:5]
-            if not re.fullmatch(r"[a-z0-9_-]+", app_id):
-                print(f"dock-apps.conf: bad id '{app_id}' (use a-z 0-9 _ -), line ignored", file=sys.stderr)
-                continue
-            apps.append({
-                "id": app_id,
-                "classes": [c.strip() for c in classes.split(",") if c.strip() and c.strip() != "-"],
-                "command": os.path.expanduser(command),
-                "icon": icon,
-                "label": label or app_id.capitalize(),
-            })
-    return settings, apps
+def parse_conf(with_hidden=False):
+    """-> (settings, [app dict])   [or (settings, apps, hidden) with with_hidden=True].
+
+    Settings: the defaults in DEFAULTS, then dock-apps.conf, then your dock-apps.local.conf. Apps: your own list if you
+    have one (dock-apps.local.conf), else the default list; an app that is not installed is left out (@hide-missing).
+    See dockapps.py for the line formats."""
+    file_settings, entries, _ = dockapps.read_files()
+    settings = {**DEFAULTS, **file_settings}
+    apps, hidden, _problems = dockapps.resolve_all(entries, truthy(settings["hide-missing"]))
+    return (settings, apps, hidden) if with_hidden else (settings, apps)
+
+
+def warn_hidden(hidden):
+    if hidden:
+        names = ", ".join(a["label"] or a["id"] for a in hidden)
+        print(f"dock: left out {len(hidden)} app(s) that are not installed: {names}  (see: dock.py check)", file=sys.stderr)
 
 
 def find_app(app_id):
@@ -120,7 +120,7 @@ def find_app(app_id):
     for a in apps:
         if a["id"] == app_id:
             return settings, a
-    raise SystemExit(f"dock: no app '{app_id}' in {CONF}")
+    raise SystemExit(f"dock: no app '{app_id}' in the dock list (see: dock.py list)")
 
 
 # ----------------------------------------------------------------------------------------------
@@ -195,7 +195,8 @@ def geometry(s, apps):
 
 
 def gen():
-    s, apps = parse_conf()
+    s, apps, hidden = parse_conf(with_hidden=True)
+    warn_hidden(hidden)
     size = int(s["size"])
     width, height, margin = geometry(s, apps)
     mode = autohide_mode()
@@ -302,7 +303,8 @@ def unified_geometry(s, shape):
 
 
 def gen_unified():
-    s, apps = parse_conf()
+    s, apps, hidden = parse_conf(with_hidden=True)
+    warn_hidden(hidden)
     pos, shape, mode = position(), current_shape(), autohide_mode()
     vertical = pos in ("left", "right")
     size = int(s["unified-size"])
@@ -748,15 +750,7 @@ def find_icon(name):
 
 
 def app_dirs():
-    env = os.environ.get("DOCK_APP_DIRS")
-    if env:
-        return [d for d in env.split(":") if d]
-    dirs = [f"{HOME}/.local/share/applications", "/usr/share/applications",
-            "/var/lib/flatpak/exports/share/applications", f"{HOME}/.local/share/flatpak/exports/share/applications"]
-    for d in os.environ.get("XDG_DATA_DIRS", "").split(":"):
-        if d:
-            dirs.append(os.path.join(d, "applications"))
-    return dirs
+    return dockapps.app_dirs()
 
 
 def desktop_icon_name(app):
@@ -783,7 +777,8 @@ def desktop_icon_name(app):
 
 def resolve_icon(app):
     """-> ("file", path) | ("glyph", char) | ("letter", char).  Cached: resolved once per app/config."""
-    key = hashlib.sha1(json.dumps(app, sort_keys=True).encode()).hexdigest()
+    key = hashlib.sha1(json.dumps({k: app[k] for k in ("id", "classes", "command", "icon", "label")},
+                                  sort_keys=True).encode()).hexdigest()
     cache = os.path.join(CACHE, "resolved.json")
     try:
         with open(cache, encoding="utf-8") as f:
@@ -1157,6 +1152,77 @@ def autohide():
 
 
 # ----------------------------------------------------------------------------------------------
+# the app list: list / check
+# ----------------------------------------------------------------------------------------------
+def short(path):
+    return path.replace(HOME, "~")
+
+
+def cmd_list():
+    settings, entries, personal = dockapps.read_files()
+    apps, hidden, problems = dockapps.resolve_all(entries, truthy(settings["hide-missing"]))
+    shown_ids = {a["id"] for a in apps}
+    where = short(dockapps.LOCAL_CONF) if personal else short(dockapps.CONF) + "  (the defaults; make your own: dock.py init)"
+    print(f"list: {where}\n")
+    print(f"{'id':12s} {'state':8s} {'label':16s} {'window class':22s} command")
+    for a in apps + hidden:
+        state = "shown" if a["id"] in shown_ids else "hidden"
+        print(f"{a['id']:12s} {state:8s} {(a['label'] or '-')[:16]:16s} {(','.join(a['classes']) or '-')[:22]:22s} "
+              f"{a['command'] or '(not installed: ' + ', '.join(a['tried']) + ')'}")
+    for path, line, level, msg in problems:
+        print(f"\n{short(path)}:{line}: {level}: {msg}")
+    return 0
+
+
+def cmd_check():
+    """Look for mistakes. Errors make the exit status 1; hidden apps and missing icons are only reported."""
+    settings, entries, personal = dockapps.read_files()
+    found = []                                             # (file, line, level, message)
+    for path in (dockapps.CONF, dockapps.LOCAL_CONF):
+        s_file, _ = dockapps.parse_file(path)
+        for key, val in s_file.items():
+            if key not in DEFAULTS:
+                found.append((path, 0, "warning", f"unknown setting @{key} (known: {', '.join(sorted(DEFAULTS))})"))
+            elif key in ("size", "margin", "running-slots", "autohide-delay", "unified-size") and not val.isdigit():
+                found.append((path, 0, "error", f"@{key} must be a number, not '{val}'"))
+    apps, hidden, problems = dockapps.resolve_all(entries, truthy(settings["hide-missing"]))
+    found += problems
+    for a in hidden:
+        e = a["entry"]
+        found.append((e["file"], e["line"], "hidden", f"{a['label'] or a['id']}: not installed (looked for: "
+                      f"{', '.join(a['tried']) or a['command']}); it stays out of the dock until it is"))
+    for a in apps:
+        e = a["entry"]
+        icon = a["icon"]
+        if icon.startswith("glyph:"):
+            continue
+        if not icon:
+            found.append((e["file"], e["line"], "warning", f"{a['label']}: no icon found, a letter tile is used "
+                          f"(add icon=NAME or icon=/path/to/file.png)"))
+        elif not find_icon(os.path.expanduser(icon)):
+            found.append((e["file"], e["line"], "warning", f"{a['label']}: icon '{icon}' not found in your icon themes, "
+                          f"a letter tile is used"))
+        if e["kind"] == "app" and not a["classes"]:
+            found.append((e["file"], e["line"], "warning", f"{a['label']}: no window class known, the dock cannot "
+                          f"show it as running (add class=... ; see: hyprctl clients)"))
+    where = short(dockapps.LOCAL_CONF) if personal else short(dockapps.CONF)
+    print(f"checked {where}: {len(apps)} app(s) shown, {len(hidden)} hidden")
+    order = {"error": 0, "warning": 1, "hidden": 2}
+    for path, line, level, msg in sorted(found, key=lambda f: (f[0], f[1], order.get(f[2], 3))):
+        print(f"  {short(os.path.basename(path)) + ':' + str(line) if line else short(os.path.basename(path)):28s} "
+              f"{level.upper() if level == 'error' else level:8s} {msg}")
+    errors = sum(1 for f in found if f[2] == "error")
+    print("ok" if not found else (f"{errors} error(s)" if errors else "no errors"))
+    return 1 if errors else 0
+
+
+def cmd_init():
+    created = dockapps.ensure_local()
+    print(("created " if created else "already there: ") + short(dockapps.LOCAL_CONF))
+    return 0
+
+
+# ----------------------------------------------------------------------------------------------
 def main(argv):
     if len(argv) >= 2 and argv[1] == "gen":
         gen()
@@ -1170,6 +1236,20 @@ def main(argv):
         print(autohide_mode())
     elif len(argv) >= 2 and argv[1] == "gen-unified":
         gen_unified()
+    elif len(argv) >= 2 and argv[1] == "list":
+        return cmd_list()
+    elif len(argv) >= 2 and argv[1] == "check":
+        return cmd_check()
+    elif len(argv) >= 2 and argv[1] == "init":
+        return cmd_init()
+    elif len(argv) >= 2 and argv[1] == "pick":
+        return dockapps.cmd_pick()
+    elif len(argv) >= 2 and argv[1] == "unpin":
+        return dockapps.cmd_unpin()
+    elif len(argv) >= 3 and argv[1] == "pin":
+        return dockapps.cmd_pin(argv[2:])
+    elif len(argv) >= 2 and argv[1] == "pin-active":
+        return dockapps.cmd_pin_active()
     elif len(argv) >= 2 and argv[1] == "layout":
         print(layout())
     elif len(argv) >= 2 and argv[1] == "position":

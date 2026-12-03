@@ -9,6 +9,7 @@ config/hypr/blur.lua
 config/waybar/dock-style.css
 config/waybar/dock.jsonc
 config/waybar/unified.jsonc
+config/waybar/dock-apps.local.conf
 config/waybar/unified-style.css
 
 # --- junk ---
