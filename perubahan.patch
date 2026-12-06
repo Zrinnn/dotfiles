@@ -1,7 +1,7 @@
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/.gitignore dotfiles-baru1.2/.gitignore
 --- /tmp/orig/dotfiles-baru1.2/.gitignore	2026-11-27 21:17:30.000000000 +0000
-+++ dotfiles-baru1.2/.gitignore	2026-12-01 23:04:40.102150567 +0000
-@@ -5,6 +5,11 @@
++++ dotfiles-baru1.2/.gitignore	2026-12-03 05:02:11.926955178 +0000
+@@ -5,6 +5,12 @@
  config/hypr/theme.lua
  config/hypr/hyprlock-shape.conf
  config/hypr/local.lua
@@ -9,13 +9,14 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/.gitignore dotfiles-baru1.2/
 +config/waybar/dock-style.css
 +config/waybar/dock.jsonc
 +config/waybar/unified.jsonc
++config/waybar/dock-apps.local.conf
 +config/waybar/unified-style.css
  
  # --- junk ---
  __pycache__/
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/README.md dotfiles-baru1.2/README.md
 --- /tmp/orig/dotfiles-baru1.2/README.md	2026-11-26 17:13:04.000000000 +0000
-+++ dotfiles-baru1.2/README.md	2026-12-02 11:11:27.866120098 +0000
++++ dotfiles-baru1.2/README.md	2026-12-03 10:18:46.646682589 +0000
 @@ -14,7 +14,7 @@
  | Part | What it does |
  |---|---|
@@ -39,7 +40,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/README.md dotfiles-baru1.2/R
  | `SUPER + M` | power menu |
  | `SUPER + SHIFT + S` | screenshot of a region |
  | `SUPER + S` | scratchpad workspace |
-@@ -105,14 +110,52 @@
+@@ -105,14 +110,89 @@
  | Rebuild by hand | `~/scripts/colors-apply.sh [--mode dark\|light\|toggle] [--image FILE]` |
  | See the main colors | `python3 ~/scripts/colorgen.py --image FILE --mode dark --out /tmp/test --print` |
  
@@ -74,7 +75,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/README.md dotfiles-baru1.2/R
 +|---|---|
 +| Switch the bar / the dock on or off | `SUPER + SHIFT + D` (menu: bar, dock, auto-hide, both), or `~/scripts/panels.sh toggle bar\|dock\|both`. Only the one you pick is stopped; your choice is remembered for the next login |
 +| Auto-hide | `SUPER + ALT + D`, the menu, or `~/scripts/panels.sh autohide on\|off\|toggle`. **On:** the dock is hidden and **slides up** when the mouse touches the bottom edge (middle of the screen), and **slides down** shortly after the mouse leaves; it floats over windows and takes no screen space. **Off:** always visible. Remembered; default is the `@autohide` line of `dock-apps.conf` |
-+| Pinned apps | `~/.config/waybar/dock-apps.conf` (one line per app, explained inside), then `~/scripts/panels.sh restart dock` |
++| Pinned apps | see **Choosing the dock apps** below: `SUPER + ALT + A` / `R` / `F`, or your own file `~/.config/waybar/dock-apps.local.conf` |
 +| Click / middle click / right click | focus or start the app / always start a new window / close the app's windows |
 +| Auto-hide style | `@autohide-style slide` (default) or `instant` in `dock-apps.conf`. *slide*: a small watcher starts the dock's Waybar when the mouse touches the bottom edge and stops it when the mouse leaves; Hyprland animates that (`hl.layer_rule` for the namespace `dock` in `hyprland.lua`, speed/curve = your `layersIn` / `layersOut` lines), so it takes a moment (Waybar's start-up) to appear. The watcher prepares the icons before it starts the dock (`~/.cache/dock/out-<id>.txt`), so the dock slides in complete instead of filling in icon by icon. *instant*: it appears at once, without animation |
 +| Running apps that are not pinned | shown after the pinned ones; the bar under an icon means the app is running |
@@ -82,17 +83,54 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/README.md dotfiles-baru1.2/R
 +
 +The icons are found automatically from the apps' `.desktop` files and your icon theme (`papirus-icon-theme` is a good one). Apps without an icon get a letter tile; `glyph:X` in the config draws a Nerd Font glyph.
 +
++## Choosing the dock apps
++
++Anyone can change the apps in the dock, without knowing window classes or icon names.
++
++**The quick way (menus):**
++
++| Keys | What it does |
++|---|---|
++| `SUPER + ALT + A` | a searchable menu of every installed app: pick one and it is pinned |
++| `SUPER + ALT + R` | a menu of the pinned apps: pick one and it is removed |
++| `SUPER + ALT + F` | pins the app of the window you are looking at (works even for apps without a launcher entry) |
++
++The dock updates by itself. The same from a terminal: `~/scripts/dock.py pin firefox`, `dock.py unpin`, `dock.py list` (what the dock uses and what is hidden), `dock.py check` (finds mistakes, with line numbers).
++
++**The file way:** copy the template and edit it:
++
++```
++cp ~/.config/waybar/dock-apps.local.example ~/.config/waybar/dock-apps.local.conf
++```
++
++`dock-apps.local.example` is a catalog of popular apps (browsers, file managers, terminals, editors, chat, music, office, graphics, system tools): remove the `#` in front of the ones you want. One app per line:
++
++```
++app firefox                          # that is all: icon, name, window class and start command are found by themselves
++app firefox label="Web"              # change what you like: id=  class=  command=  icon=  label=
++app zen-browser,firefox,chromium     # several names: the first one that is installed is used
++app mail command="firefox --new-window https://mail.example.com" icon=internet-mail label=Mail class=firefox
++```
++
++Then `~/scripts/panels.sh refresh`. Things to know:
++
++* **Your file is yours.** `dock-apps.local.conf` is never replaced by the installer or touched by git. `dock-apps.conf` (the defaults and the settings) is replaced on update, so do not keep your choices there. As soon as your file has an `app` line it **replaces** the default list; settings such as `@size` in it override the defaults.
++* **Apps that are not installed are left out**, so one list works on every computer (`@hide-missing false` shows them anyway). The default list is one line per *kind* of app (file manager, terminal, browser, editor), each with several names; the first installed one is used.
++* The names come from the `.desktop` files: the file name (`org.kde.dolphin`), the name in the menu (`Dolphin`) or a command all work. If something is wrong, `dock.py check` says which line.
++* `tools/check-dockapps.py` tests all of this on a pretend computer (no rofi or Hyprland needed).
++
  # Customising
  
  * **Monitors and per-device settings:** `~/.config/hypr/local.lua` (created by the installer, never overwritten, ignored by git). Samples are in `config/hypr/local.lua.example`. Run `hyprctl monitors` for your output names.
  * **Wallpapers:** put images (also GIFs) in `~/walls`, sub-folders are fine, then press `SUPER + W`.
  * **Prayer times location:** `~/.config/prayer-times.conf` (`latitude=`, `longitude=`, `method=`), or re-run the installer with `--lat/--lon/--method`.
  * **Sizes:** the SwayNC panel scales with one number (`font-size` in `config/swaync/style-*.css`), the Rofi popups have a `width` at the top of each `.rasi`.
-+* **Dock size, auto-hide default and delay, margin:** the `@size`, `@autohide`, `@autohide-delay`, `@margin` lines of `~/.config/waybar/dock-apps.conf` (then `~/scripts/panels.sh restart dock`).
++* **Dock apps:** see *Choosing the dock apps* (menus, or your own `dock-apps.local.conf`).
++* **Dock size, auto-hide default and delay, margin:** the `@size`, `@autohide`, `@autohide-delay`, `@margin` lines; put them in your `dock-apps.local.conf` so an update does not replace them (then `~/scripts/panels.sh refresh`).
  * **Keybindings:** `config/hypr/hyprland.lua`.
  
  ## Troubleshooting
-@@ -124,6 +167,8 @@
+@@ -124,6 +204,8 @@
  | Wi-Fi/Bluetooth menus do nothing | `sudo systemctl enable --now NetworkManager bluetooth` |
  | Wallpaper does not come back after login | check that `awww` is installed and `~/scripts/restore-wallpaper.sh` is executable |
  | Hyprland shows a config error bar | `hyprctl configerrors`; the config needs a Hyprland version with Lua support (0.55+) |
@@ -103,7 +141,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/README.md dotfiles-baru1.2/R
  ## For the repository owner: keeping the repo in sync
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/hypr/hyprland.lua dotfiles-baru1.2/config/hypr/hyprland.lua
 --- /tmp/orig/dotfiles-baru1.2/config/hypr/hyprland.lua	2026-11-26 12:20:10.000000000 +0000
-+++ dotfiles-baru1.2/config/hypr/hyprland.lua	2026-12-01 23:04:40.099937286 +0000
++++ dotfiles-baru1.2/config/hypr/hyprland.lua	2026-12-03 05:02:11.928676088 +0000
 @@ -30,8 +30,9 @@
      hl.exec_cmd("awww-daemon")
      hl.exec_cmd("~/scripts/restore-wallpaper.sh")
@@ -139,7 +177,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/hypr/hyprland.lua dot
  ---- WINDOW RULES ----
  -------------------------
  -- Ignore an app's own "maximize me" request. This rule is part of Hyprland's default Lua config;
-@@ -104,7 +121,12 @@
+@@ -104,7 +121,15 @@
  hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("pkill -x rofi || ~/.config/rofi/launchers/launcher.sh"))
  hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("hyprshot -m region -o"))
  hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("~/scripts/waybar.sh"))
@@ -147,6 +185,9 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/hypr/hyprland.lua dot
 +hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("~/.config/rofi/launchers/colors.sh"))   -- colors menu: dark / light mode, blur
 +hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd("~/scripts/panels.sh menu"))              -- bar / dock: switch each on or off
 +hl.bind("SUPER + ALT + D",   hl.dsp.exec_cmd("~/scripts/panels.sh autohide toggle"))   -- dock / bar auto-hide on / off
++hl.bind("SUPER + ALT + A",   hl.dsp.exec_cmd("~/scripts/dock.py pick"))                -- dock: pin an installed app (menu)
++hl.bind("SUPER + ALT + R",   hl.dsp.exec_cmd("~/scripts/dock.py unpin"))               -- dock: remove a pinned app (menu)
++hl.bind("SUPER + ALT + F",   hl.dsp.exec_cmd("~/scripts/dock.py pin-active"))          -- dock: pin the focused window's app
 +hl.bind("SUPER + ALT + L",   hl.dsp.exec_cmd("~/scripts/panels.sh layout toggle"))     -- split (bar + dock) <-> one connected bar
 +hl.bind("SUPER + ALT + P",   hl.dsp.exec_cmd("~/scripts/panels.sh position next"))     -- unified bar: top -> right -> bottom -> left
 +hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd("~/scripts/blur.sh toggle"))              -- blur (glass) on / off for Waybar, SwayNC, Rofi
@@ -1167,40 +1208,50 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/config.jsonc d
      
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/dock-apps.conf dotfiles-baru1.2/config/waybar/dock-apps.conf
 --- /tmp/orig/dotfiles-baru1.2/config/waybar/dock-apps.conf	1970-01-01 00:00:00.000000000 +0000
-+++ dotfiles-baru1.2/config/waybar/dock-apps.conf	2026-12-01 23:04:40.099489215 +0000
-@@ -0,0 +1,61 @@
++++ dotfiles-baru1.2/config/waybar/dock-apps.conf	2026-12-03 05:02:11.909891316 +0000
+@@ -0,0 +1,74 @@
 +# =====================================================================
-+# dock-apps.conf - the apps pinned in the dock (Waybar "dock"; SUPER + SHIFT + D switches it on / off / auto-hide)
++# dock-apps.conf - the DEFAULT dock apps and the dock settings.
 +#
-+# One app per line:
-+#     id | window class | command | icon | label
++#   !  Do not keep your own choices in this file: the installer replaces it when you update.
++#   >  Your own list goes in  ~/.config/waybar/dock-apps.local.conf  (never replaced). The easy way to make it:
++#          SUPER + ALT + A   pick an installed app from a menu and pin it
++#          SUPER + ALT + R   remove an app from the dock
++#          SUPER + ALT + F   pin the app of the window you are looking at
++#      or copy  dock-apps.local.example  to  dock-apps.local.conf  and edit it (it has a catalog of popular apps).
++#      As soon as your file has an `app` line, it replaces the list below. Settings (@size ...) written in it
++#      override the ones here.
 +#
-+#   id      short name, letters/digits/-/_ (also the name of its Waybar module)
-+#   class   the app's window class as shown by `hyprctl clients` (field "class"). Several: zen,zen-browser
-+#           (upper / lower case does not matter). "-" = no window (a launcher). The class is used to focus the app
-+#           instead of starting a second copy, to show the "running" bar under the icon, and to hide the app from
-+#           the "running apps" part of the dock.
-+#   command what to start (~ is allowed)
-+#   icon    leave empty to find it automatically from the app's .desktop file, or give an icon NAME
-+#           (e.g. firefox), a file path, or glyph:X to draw a Nerd Font glyph on an accent-colored tile
-+#   label   tooltip text
++# A LINE IN A LIST - one app per line, a line starting with # is a comment:
++#
++#     app firefox                      the app's .desktop name, its name in the menu, or a command: icon, label,
++#                                      window class and start command are found by themselves
++#     app zen-browser,firefox id=web   several names: the first one that is installed is used
++#     app firefox label="Web"          change what you like:  id=  class=  command=  icon=  label=
++#     id | class | command | icon | label        the long form, every field written out (for launchers / scripts)
++#
++#   class   the window class (see `hyprctl clients`), used to focus the app instead of opening a second copy and to show
++#           the "running" bar under its icon; several: class=zen,Zen
++#   icon    an icon NAME (firefox), a file path, or glyph:X to draw a Nerd Font glyph on an accent-colored tile
++#
++# Apps that are NOT installed are left out of the dock (so one list can serve every computer). Look for mistakes:
++#     ~/scripts/dock.py check          see what the dock uses:   ~/scripts/dock.py list
++# After editing a list by hand:  ~/scripts/panels.sh refresh      (the pin / unpin keys do it for you)
 +#
 +# Click = focus or start    Middle click = new window    Right click = close the app's windows
-+# After editing this file:  ~/scripts/panels.sh restart dock
-+#
-+# Not sure what class an app has? Open it, then run:   hyprctl clients | grep -i "class"
-+#
-+# Settings (optional):
++# =====================================================================
++
++# ---------------------------------------------------------------- settings (optional)
 +#   @layout split       split   = the top bar (config.jsonc) and, separately, this dock at the bottom
 +#                       unified = ONE connected bar like the Windows 11 taskbar: your bar's modules at the two ends and
 +#                                 these apps in the middle. Default only: SUPER + SHIFT + D switches it, remembered.
 +#   @position bottom    where the unified bar sits: top, bottom, left or right (left / right = a vertical bar)
 +#   @unified-size 28    icon size of the unified bar (the bar is this + 18 px thick)
 +#   @unified-autohide off   auto-hide of the unified bar (same style / delay as below; a taskbar is normally always shown)
-+#   @size 38            icon size in px (34 = small, 38 = normal, 46 = large)
++#   @size 38            icon size of the dock in px (34 = small, 38 = normal, 46 = large)
 +#   @autohide on        on = the dock hides and appears when the mouse touches the bottom edge of the screen
 +#                       (it then floats over windows instead of reserving space); off = always visible.
-+#                       This is only the DEFAULT: SUPER + SHIFT + D switches it, and that choice is remembered.
++#                       This is only the DEFAULT: SUPER + ALT + D switches it, and that choice is remembered.
 +#   @autohide-style slide   slide = the dock slides up from the bottom edge when it appears and down when it goes
 +#                       (it is started / stopped for that, so it takes a moment to appear);
 +#                       instant = it appears at once, without animation
@@ -1208,8 +1259,8 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/dock-apps.conf
 +#   @exclusive true     with auto-hide OFF: true = windows keep clear of the dock, false = it floats over them
 +#   @margin 8           gap between the dock and the screen edge, px
 +#   @running-slots 6    room kept in the dock for running apps that are not pinned
++#   @hide-missing true  leave out apps that are not installed (false = show them anyway)
 +#   @ignore a,b         window classes that never show up in the running-apps part
-+# =====================================================================
 +@layout split
 +@position bottom
 +@unified-size 28
@@ -1221,15 +1272,135 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/dock-apps.conf
 +@exclusive true
 +@margin 8
 +@running-slots 6
++@hide-missing true
 +
++# ---------------------------------------------------------------- the default apps
++# One line per KIND of app; the first installed name of each line is used, so the same list works on any computer.
 +launcher  | -                         | ~/.config/rofi/launchers/launcher.sh | glyph:󰀻 | Library Apps
-+files     | org.kde.dolphin           | dolphin       |   | Dolphin
-+terminal  | kitty                     | kitty         |   | Kitty
-+browser   | zen,zen-browser,zen-alpha | zen-browser   |   | Zen Browser
-+code      | code-oss,code             | code          |   | Code - OSS
++app dolphin,nautilus,thunar,nemo,pcmanfm-qt,pcmanfm id=files
++app kitty,alacritty,foot,wezterm,konsole,gnome-terminal,xterm id=terminal
++app zen-browser,zen,firefox,librewolf,chromium,brave-browser,google-chrome-stable,vivaldi-stable id=browser
++app code,code-oss,codium,visual-studio-code,zed id=code
 +
 +# more examples (remove the leading # to use):
 +# wallpaper | -                 | ~/.config/rofi/launchers/wall-changer.sh | glyph:󰸉 | Wallpapers
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/dock-apps.local.example dotfiles-baru1.2/config/waybar/dock-apps.local.example
+--- /tmp/orig/dotfiles-baru1.2/config/waybar/dock-apps.local.example	1970-01-01 00:00:00.000000000 +0000
++++ dotfiles-baru1.2/config/waybar/dock-apps.local.example	2026-12-03 05:02:11.909999949 +0000
+@@ -0,0 +1,113 @@
++# =====================================================================
++# dock-apps.local.example - a TEMPLATE for your own dock list.
++#
++#   1. Copy it:      cp ~/.config/waybar/dock-apps.local.example ~/.config/waybar/dock-apps.local.conf
++#                    (or run  ~/scripts/dock.py init  to start from the default list instead)
++#   2. Edit dock-apps.local.conf: remove the # in front of the apps you want, delete the ones you do not.
++#   3. Apply it:     ~/scripts/panels.sh refresh
++#
++# Your file is never replaced by the installer. While it has an `app` line it REPLACES the default list.
++# The order of the lines is the order in the dock. Apps that are not installed are simply left out.
++#
++# You do not have to remember any of this: SUPER + ALT + A shows every installed app in a searchable menu,
++# SUPER + ALT + R removes one, SUPER + ALT + F pins the app of the focused window.
++# The names below are the usual ones; yours may differ a little: ~/scripts/dock.py pick shows the exact names,
++# or look in /usr/share/applications.   ~/scripts/dock.py check  tells you what is wrong, with the line number.
++#
++# A line:   app NAME                   NAME = the .desktop name, the name in the menu, or a command
++#           app NAME label="Web" icon=firefox class=firefox id=web command="firefox -P work"
++#           app first,second,third     the first installed one is used
++# =====================================================================
++
++# ---------------------------------------------------------------- settings you may want to change
++# @size 34
++# @autohide off
++# @layout unified
++
++# ---------------------------------------------------------------- start here
++# launcher (the rofi app menu), written in the long form: id | class | command | icon | label
++# launcher  | -  | ~/.config/rofi/launchers/launcher.sh | glyph:󰀻 | Library Apps
++
++# --- web browsers
++# app firefox
++# app zen-browser,zen
++# app chromium
++# app brave-browser,brave
++# app google-chrome-stable,google-chrome
++# app vivaldi-stable
++# app librewolf
++# app microsoft-edge-stable
++
++# --- files
++# app dolphin
++# app org.gnome.Nautilus,nautilus
++# app thunar
++# app nemo
++# app pcmanfm-qt
++
++# --- terminals
++# app kitty
++# app Alacritty,alacritty
++# app foot
++# app org.wezfurlong.wezterm,wezterm
++# app org.kde.konsole,konsole
++# app org.gnome.Console,gnome-terminal
++
++# --- code and text
++# app code,code-oss          VS Code / Code - OSS
++# app codium
++# app dev.zed.Zed,zed
++# app sublime_text
++# app org.kde.kate
++# app gedit
++# app nvim                   (a terminal app: it is opened in your terminal automatically)
++# app jetbrains-idea
++# app neovide
++
++# --- chat and mail
++# app discord
++# app org.telegram.desktop,telegram-desktop
++# app signal-desktop
++# app slack
++# app element-desktop
++# app thunderbird
++# app whatsapp-for-linux
++
++# --- music and video
++# app spotify
++# app vlc
++# app mpv
++# app org.kde.elisa
++# app audacious
++# app com.obsproject.Studio,obs
++
++# --- documents
++# app libreoffice-writer
++# app libreoffice-calc
++# app libreoffice-impress
++# app org.onlyoffice.desktopeditors
++# app org.kde.okular
++# app org.pwmt.zathura,zathura
++# app obsidian
++
++# --- graphics
++# app gimp
++# app inkscape
++# app krita
++# app blender
++# app org.kde.kdenlive
++
++# --- system
++# app pavucontrol
++# app blueman-manager
++# app nm-connection-editor
++# app org.kde.systemsettings
++# app btop                   (a terminal app)
++
++# ---------------------------------------------------------------- things that are not installed apps
++# a website as an app (opens in your browser):
++# app mail command="firefox --new-window https://mail.google.com" icon=internet-mail label=Mail class=firefox
++# a script of yours, drawn as an accent-colored tile with a Nerd Font glyph (the glyph after glyph:):
++# app screenshot command="~/scripts/shot.sh" icon="glyph:󰸉" label=Screenshot
++# the rofi wallpaper picker, long form:
++# wallpaper | -  | ~/.config/rofi/launchers/wall-changer.sh | glyph:󰸉 | Wallpapers
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/config/waybar/dock-capsule.css dotfiles-baru1.2/config/waybar/dock-capsule.css
 --- /tmp/orig/dotfiles-baru1.2/config/waybar/dock-capsule.css	1970-01-01 00:00:00.000000000 +0000
 +++ dotfiles-baru1.2/config/waybar/dock-capsule.css	2026-11-30 00:19:35.785267688 +0000
@@ -1595,7 +1766,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/defaults/wal-cache/colors-wa
  @define-color cursor #c8bfff;
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/install.sh dotfiles-baru1.2/install.sh
 --- /tmp/orig/dotfiles-baru1.2/install.sh	2026-11-26 12:20:10.000000000 +0000
-+++ dotfiles-baru1.2/install.sh	2026-12-02 05:50:00.083517812 +0000
++++ dotfiles-baru1.2/install.sh	2026-12-03 10:18:46.647347796 +0000
 @@ -280,11 +280,12 @@
      run ln -sfn "$1" "$2"
  }
@@ -1619,11 +1790,12 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/install.sh dotfiles-baru1.2/
      command -v swaync-client > /dev/null && pgrep -x swaync > /dev/null && { swaync-client -R > /dev/null 2>&1; swaync-client -rs > /dev/null 2>&1; }
      pgrep -x kitty > /dev/null && pkill -USR1 -x kitty
  fi
-@@ -435,6 +436,8 @@
+@@ -435,6 +436,9 @@
    * log in and choose "Hyprland" (login manager), or type \`Hyprland\` on the TTY
    * your wallpaper and colors are already set; add your own images to ~/walls and press SUPER + W to change the wallpaper
    * SUPER + SHIFT + W switches between the cube and capsule looks
 +  * SUPER + SHIFT + D switches the bar and the dock on / off (each on its own), SUPER + SHIFT + B the blur
++  * SUPER + ALT + A / R / F: add, remove or pin-the-focused-window apps in the dock (your list: ~/.config/waybar/dock-apps.local.conf)
 +  * SUPER + ALT + L: one connected bar (dock in the middle) <-> separate bar + dock, SUPER + ALT + P moves it (top / right / bottom / left)
    * monitor layout: ~/.config/hypr/local.lua (samples in local.lua.example)
    Keybindings and customisation: see README.md
@@ -1987,8 +2159,8 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/colors-apply.sh dotf
  exit 0
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-baru1.2/scripts/dock.py
 --- /tmp/orig/dotfiles-baru1.2/scripts/dock.py	1970-01-01 00:00:00.000000000 +0000
-+++ dotfiles-baru1.2/scripts/dock.py	2026-12-02 22:25:19.749965912 +0000
-@@ -0,0 +1,1187 @@
++++ dotfiles-baru1.2/scripts/dock.py	2026-12-03 05:01:35.460141899 +0000
+@@ -0,0 +1,1267 @@
 +#!/usr/bin/env python3
 +"""dock.py - the macOS-style dock, built on a SECOND Waybar instance.
 +
@@ -2003,6 +2175,14 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +    dock.py autohide-mode       print "off", "slide" or "instant"
 +    dock.py gen-unified         write unified.jsonc + unified-style.css (the "unified" layout, see below)
 +    dock.py layout | position   print the current layout ("split" / "unified") / position (top bottom left right)
++
++CHOOSING THE APPS (details in dockapps.py and in dock-apps.conf / dock-apps.local.example):
++    dock.py list                the apps the dock uses, and which ones are hidden (not installed)
++    dock.py check               look for mistakes in the lists, with line numbers
++    dock.py pick | unpin        menus: pin an installed app / remove a pinned one  (SUPER + ALT + A / R)
++    dock.py pin NAME...         pin app(s) by name, e.g.  dock.py pin firefox
++    dock.py pin-active          pin the app of the focused window                  (SUPER + ALT + F)
++    dock.py init                create your own list (dock-apps.local.conf) from the defaults
 +
 +The pinned apps are listed in dock-apps.conf (see that file). Pinned apps are Waybar `image` modules whose icon
 +is made here: the app icon on a transparent canvas plus, when the app is running, a small indicator bar in the
@@ -2035,7 +2215,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +the `@autohide` line of dock-apps.conf.
 +
 +Needs: python-pillow (already needed by colorgen.py). For SVG icons: rsvg-convert or ImageMagick.
-+Environment overrides (for testing): DOCK_CONF, DOCK_OUT, DOCK_CACHE, DOCK_WAL, DOCK_CLIENTS_JSON,
++Environment overrides (for testing): DOCK_CONF, DOCK_LOCAL_CONF, DOCK_PANELS, DOCK_ACTIVE_JSON, DOCK_OUT, DOCK_CACHE, DOCK_WAL, DOCK_CLIENTS_JSON,
 +DOCK_ICON_ROOTS, DOCK_APP_DIRS, DOCK_ICON_THEME, DOCK_HYPR_SOCK, DOCK_STATE, DOCK_UNI_STATE, DOCK_LAYOUT_STATE,
 +DOCK_POS_STATE, DOCK_BAR_CONF, DOCK_UNI_OUT, DOCK_UNI_CSS, DOCK_STYLE_LINK.
 +"""
@@ -2052,10 +2232,12 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +import sys
 +import time
 +
++import dockapps                                            # the list of pinned apps: reading, checking, editing
++
 +HOME = os.path.expanduser("~")
-+CONF = os.environ.get("DOCK_CONF", f"{HOME}/.config/waybar/dock-apps.conf")
++CONF = dockapps.CONF
 +OUT_JSON = os.environ.get("DOCK_OUT", f"{HOME}/.config/waybar/dock.jsonc")
-+CACHE = os.environ.get("DOCK_CACHE", f"{HOME}/.cache/dock")
++CACHE = dockapps.CACHE
 +WAL = os.environ.get("DOCK_WAL", f"{HOME}/.cache/wal")
 +RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
 +SELF = os.path.abspath(__file__)
@@ -2070,40 +2252,30 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +STYLE_LINK = os.environ.get("DOCK_STYLE_LINK", f"{HOME}/.config/waybar/style.css")  # -> theme1.css (capsule) / theme2.css (cube)
 +DEFAULTS = {"size": "38", "exclusive": "true", "margin": "8", "running-slots": "6", "ignore": "",
 +            "autohide": "on", "autohide-delay": "600", "autohide-style": "slide",
-+            "layout": "split", "position": "bottom", "unified-size": "28", "unified-autohide": "off"}
++            "layout": "split", "position": "bottom", "unified-size": "28", "unified-autohide": "off",
++            "hide-missing": "true"}
 +CANVAS_W, CANVAS_H = 128, 144          # 128x128 icon + 16px strip for the running indicator
 +
 +
 +# ----------------------------------------------------------------------------------------------
 +# config
 +# ----------------------------------------------------------------------------------------------
-+def parse_conf():
-+    """-> (settings dict, [app dict]).  Line formats: `@key value`  or  `id | class,class | command | icon | label`."""
-+    settings, apps = dict(DEFAULTS), []
-+    with open(CONF, encoding="utf-8") as f:
-+        for raw in f:
-+            line = raw.strip()
-+            if not line or line.startswith("#"):
-+                continue
-+            line = re.sub(r"\s+#.*$", "", line)
-+            if line.startswith("@"):
-+                key, _, val = line[1:].partition(" ")
-+                settings[key.strip()] = val.strip()
-+                continue
-+            parts = [p.strip() for p in line.split("|")]
-+            parts += [""] * (5 - len(parts))
-+            app_id, classes, command, icon, label = parts[:5]
-+            if not re.fullmatch(r"[a-z0-9_-]+", app_id):
-+                print(f"dock-apps.conf: bad id '{app_id}' (use a-z 0-9 _ -), line ignored", file=sys.stderr)
-+                continue
-+            apps.append({
-+                "id": app_id,
-+                "classes": [c.strip() for c in classes.split(",") if c.strip() and c.strip() != "-"],
-+                "command": os.path.expanduser(command),
-+                "icon": icon,
-+                "label": label or app_id.capitalize(),
-+            })
-+    return settings, apps
++def parse_conf(with_hidden=False):
++    """-> (settings, [app dict])   [or (settings, apps, hidden) with with_hidden=True].
++
++    Settings: the defaults in DEFAULTS, then dock-apps.conf, then your dock-apps.local.conf. Apps: your own list if you
++    have one (dock-apps.local.conf), else the default list; an app that is not installed is left out (@hide-missing).
++    See dockapps.py for the line formats."""
++    file_settings, entries, _ = dockapps.read_files()
++    settings = {**DEFAULTS, **file_settings}
++    apps, hidden, _problems = dockapps.resolve_all(entries, truthy(settings["hide-missing"]))
++    return (settings, apps, hidden) if with_hidden else (settings, apps)
++
++
++def warn_hidden(hidden):
++    if hidden:
++        names = ", ".join(a["label"] or a["id"] for a in hidden)
++        print(f"dock: left out {len(hidden)} app(s) that are not installed: {names}  (see: dock.py check)", file=sys.stderr)
 +
 +
 +def find_app(app_id):
@@ -2111,7 +2283,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +    for a in apps:
 +        if a["id"] == app_id:
 +            return settings, a
-+    raise SystemExit(f"dock: no app '{app_id}' in {CONF}")
++    raise SystemExit(f"dock: no app '{app_id}' in the dock list (see: dock.py list)")
 +
 +
 +# ----------------------------------------------------------------------------------------------
@@ -2186,7 +2358,8 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +
 +
 +def gen():
-+    s, apps = parse_conf()
++    s, apps, hidden = parse_conf(with_hidden=True)
++    warn_hidden(hidden)
 +    size = int(s["size"])
 +    width, height, margin = geometry(s, apps)
 +    mode = autohide_mode()
@@ -2293,7 +2466,8 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +
 +
 +def gen_unified():
-+    s, apps = parse_conf()
++    s, apps, hidden = parse_conf(with_hidden=True)
++    warn_hidden(hidden)
 +    pos, shape, mode = position(), current_shape(), autohide_mode()
 +    vertical = pos in ("left", "right")
 +    size = int(s["unified-size"])
@@ -2739,15 +2913,7 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +
 +
 +def app_dirs():
-+    env = os.environ.get("DOCK_APP_DIRS")
-+    if env:
-+        return [d for d in env.split(":") if d]
-+    dirs = [f"{HOME}/.local/share/applications", "/usr/share/applications",
-+            "/var/lib/flatpak/exports/share/applications", f"{HOME}/.local/share/flatpak/exports/share/applications"]
-+    for d in os.environ.get("XDG_DATA_DIRS", "").split(":"):
-+        if d:
-+            dirs.append(os.path.join(d, "applications"))
-+    return dirs
++    return dockapps.app_dirs()
 +
 +
 +def desktop_icon_name(app):
@@ -2774,7 +2940,8 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +
 +def resolve_icon(app):
 +    """-> ("file", path) | ("glyph", char) | ("letter", char).  Cached: resolved once per app/config."""
-+    key = hashlib.sha1(json.dumps(app, sort_keys=True).encode()).hexdigest()
++    key = hashlib.sha1(json.dumps({k: app[k] for k in ("id", "classes", "command", "icon", "label")},
++                                  sort_keys=True).encode()).hexdigest()
 +    cache = os.path.join(CACHE, "resolved.json")
 +    try:
 +        with open(cache, encoding="utf-8") as f:
@@ -3148,6 +3315,77 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +
 +
 +# ----------------------------------------------------------------------------------------------
++# the app list: list / check
++# ----------------------------------------------------------------------------------------------
++def short(path):
++    return path.replace(HOME, "~")
++
++
++def cmd_list():
++    settings, entries, personal = dockapps.read_files()
++    apps, hidden, problems = dockapps.resolve_all(entries, truthy(settings["hide-missing"]))
++    shown_ids = {a["id"] for a in apps}
++    where = short(dockapps.LOCAL_CONF) if personal else short(dockapps.CONF) + "  (the defaults; make your own: dock.py init)"
++    print(f"list: {where}\n")
++    print(f"{'id':12s} {'state':8s} {'label':16s} {'window class':22s} command")
++    for a in apps + hidden:
++        state = "shown" if a["id"] in shown_ids else "hidden"
++        print(f"{a['id']:12s} {state:8s} {(a['label'] or '-')[:16]:16s} {(','.join(a['classes']) or '-')[:22]:22s} "
++              f"{a['command'] or '(not installed: ' + ', '.join(a['tried']) + ')'}")
++    for path, line, level, msg in problems:
++        print(f"\n{short(path)}:{line}: {level}: {msg}")
++    return 0
++
++
++def cmd_check():
++    """Look for mistakes. Errors make the exit status 1; hidden apps and missing icons are only reported."""
++    settings, entries, personal = dockapps.read_files()
++    found = []                                             # (file, line, level, message)
++    for path in (dockapps.CONF, dockapps.LOCAL_CONF):
++        s_file, _ = dockapps.parse_file(path)
++        for key, val in s_file.items():
++            if key not in DEFAULTS:
++                found.append((path, 0, "warning", f"unknown setting @{key} (known: {', '.join(sorted(DEFAULTS))})"))
++            elif key in ("size", "margin", "running-slots", "autohide-delay", "unified-size") and not val.isdigit():
++                found.append((path, 0, "error", f"@{key} must be a number, not '{val}'"))
++    apps, hidden, problems = dockapps.resolve_all(entries, truthy(settings["hide-missing"]))
++    found += problems
++    for a in hidden:
++        e = a["entry"]
++        found.append((e["file"], e["line"], "hidden", f"{a['label'] or a['id']}: not installed (looked for: "
++                      f"{', '.join(a['tried']) or a['command']}); it stays out of the dock until it is"))
++    for a in apps:
++        e = a["entry"]
++        icon = a["icon"]
++        if icon.startswith("glyph:"):
++            continue
++        if not icon:
++            found.append((e["file"], e["line"], "warning", f"{a['label']}: no icon found, a letter tile is used "
++                          f"(add icon=NAME or icon=/path/to/file.png)"))
++        elif not find_icon(os.path.expanduser(icon)):
++            found.append((e["file"], e["line"], "warning", f"{a['label']}: icon '{icon}' not found in your icon themes, "
++                          f"a letter tile is used"))
++        if e["kind"] == "app" and not a["classes"]:
++            found.append((e["file"], e["line"], "warning", f"{a['label']}: no window class known, the dock cannot "
++                          f"show it as running (add class=... ; see: hyprctl clients)"))
++    where = short(dockapps.LOCAL_CONF) if personal else short(dockapps.CONF)
++    print(f"checked {where}: {len(apps)} app(s) shown, {len(hidden)} hidden")
++    order = {"error": 0, "warning": 1, "hidden": 2}
++    for path, line, level, msg in sorted(found, key=lambda f: (f[0], f[1], order.get(f[2], 3))):
++        print(f"  {short(os.path.basename(path)) + ':' + str(line) if line else short(os.path.basename(path)):28s} "
++              f"{level.upper() if level == 'error' else level:8s} {msg}")
++    errors = sum(1 for f in found if f[2] == "error")
++    print("ok" if not found else (f"{errors} error(s)" if errors else "no errors"))
++    return 1 if errors else 0
++
++
++def cmd_init():
++    created = dockapps.ensure_local()
++    print(("created " if created else "already there: ") + short(dockapps.LOCAL_CONF))
++    return 0
++
++
++# ----------------------------------------------------------------------------------------------
 +def main(argv):
 +    if len(argv) >= 2 and argv[1] == "gen":
 +        gen()
@@ -3161,6 +3399,20 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +        print(autohide_mode())
 +    elif len(argv) >= 2 and argv[1] == "gen-unified":
 +        gen_unified()
++    elif len(argv) >= 2 and argv[1] == "list":
++        return cmd_list()
++    elif len(argv) >= 2 and argv[1] == "check":
++        return cmd_check()
++    elif len(argv) >= 2 and argv[1] == "init":
++        return cmd_init()
++    elif len(argv) >= 2 and argv[1] == "pick":
++        return dockapps.cmd_pick()
++    elif len(argv) >= 2 and argv[1] == "unpin":
++        return dockapps.cmd_unpin()
++    elif len(argv) >= 3 and argv[1] == "pin":
++        return dockapps.cmd_pin(argv[2:])
++    elif len(argv) >= 2 and argv[1] == "pin-active":
++        return dockapps.cmd_pin_active()
 +    elif len(argv) >= 2 and argv[1] == "layout":
 +        print(layout())
 +    elif len(argv) >= 2 and argv[1] == "position":
@@ -3176,6 +3428,518 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dock.py dotfiles-bar
 +
 +if __name__ == "__main__":
 +    sys.exit(main(sys.argv))
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/dockapps.py dotfiles-baru1.2/scripts/dockapps.py
+--- /tmp/orig/dotfiles-baru1.2/scripts/dockapps.py	1970-01-01 00:00:00.000000000 +0000
++++ dotfiles-baru1.2/scripts/dockapps.py	2026-12-03 10:15:29.250949537 +0000
+@@ -0,0 +1,508 @@
++#!/usr/bin/env python3
++"""dockapps.py - the list of apps pinned in the dock: reading it, checking it and editing it.
++
++dock.py (the dock / unified bar) uses this module; you normally call it through dock.py:
++
++    dock.py list           show the apps the dock will use, and which ones are hidden
++    dock.py check          find mistakes in the lists, with the line number
++    dock.py pick           (SUPER + ALT + A) pick an installed app from a menu and pin it
++    dock.py unpin          (SUPER + ALT + R) pick a pinned app from a menu and remove it
++    dock.py pin NAME...    pin app(s) by name:  dock.py pin firefox  /  dock.py pin org.kde.dolphin
++    dock.py pin-active     (SUPER + ALT + F) pin the app of the window that has focus
++    dock.py init           create your own list (dock-apps.local.conf) from the defaults
++
++TWO FILES, IN ~/.config/waybar:
++    dock-apps.conf         the DEFAULTS and the settings. The installer replaces it, do not keep your choices here.
++    dock-apps.local.conf   YOURS. Never touched by the installer or git. As soon as it holds an `app` line it REPLACES
++                           the default list (settings in it override the default settings).
++
++A LINE IN A LIST (one app per line; a line that starts with # is a comment):
++
++    app firefox                         the short form: say WHICH app, everything else is found in its .desktop file
++    app firefox label="Web" icon=web-browser           ... and change what you like
++    app zen-browser,firefox,chromium id=browser        several names: the first one that is installed is used
++    app mail command="firefox --new-window https://mail.example.com" icon=internet-mail label=Mail class=firefox
++
++        options:  id=  class=  command=  icon=  label=       (class = window class(es) used to find the running app;
++                                                              several: class=zen,Zen)
++        "firefox" can be a .desktop name (firefox, org.kde.dolphin), the app's name as shown in menus ("Dolphin")
++        or a command. Apps that are NOT installed are left out of the dock (@hide-missing false shows them anyway).
++
++    id | class | command | icon | label           the long form, every field written out (for launchers, scripts)
++
++Everything here is plain standard library Python. Environment overrides (for testing): DOCK_CONF, DOCK_LOCAL_CONF,
++DOCK_CACHE, DOCK_APP_DIRS, DOCK_PANELS, DOCK_ACTIVE_JSON.
++"""
++import glob
++import json
++import os
++import re
++import shlex
++import shutil
++import subprocess
++import sys
++
++HOME = os.path.expanduser("~")
++CONF = os.environ.get("DOCK_CONF", f"{HOME}/.config/waybar/dock-apps.conf")
++LOCAL_CONF = os.environ.get("DOCK_LOCAL_CONF", os.path.join(os.path.dirname(CONF), "dock-apps.local.conf"))
++CACHE = os.environ.get("DOCK_CACHE", f"{HOME}/.cache/dock")
++PANELS = os.environ.get("DOCK_PANELS", os.path.join(os.path.dirname(os.path.abspath(__file__)), "panels.sh"))
++APP_KEYS = ("id", "class", "command", "cmd", "icon", "label")
++TERMINALS = (("kitty", "kitty "), ("alacritty", "alacritty -e "), ("foot", "foot "), ("wezterm", "wezterm start -- "),
++             ("konsole", "konsole -e "), ("gnome-terminal", "gnome-terminal -- "), ("xterm", "xterm -e "))
++
++
++# ----------------------------------------------------------------------------------------------
++# the .desktop files installed on this computer
++# ----------------------------------------------------------------------------------------------
++def app_dirs():
++    env = os.environ.get("DOCK_APP_DIRS")
++    if env:
++        return [d for d in env.split(":") if d]
++    dirs = [f"{HOME}/.local/share/applications", "/usr/share/applications",
++            "/var/lib/flatpak/exports/share/applications", f"{HOME}/.local/share/flatpak/exports/share/applications"]
++    for d in os.environ.get("XDG_DATA_DIRS", "").split(":"):
++        if d:
++            dirs.append(os.path.join(d, "applications"))
++    return dirs
++
++
++def clean_exec(cmd):
++    """Exec= of a .desktop file without its %u %F ... placeholders."""
++    cmd = cmd.replace("%%", "\0")
++    return " ".join(re.sub(r"%[A-Za-z]", "", cmd).replace("\0", "%").split())
++
++
++def first_word(cmd):
++    """The program of a command line (skips `env VAR=value`)."""
++    try:
++        words = shlex.split(cmd)
++    except ValueError:
++        words = cmd.split()
++    for w in words:
++        if w == "env" or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", w):
++            continue
++        return w
++    return ""
++
++
++def command_exists(cmd):
++    word = os.path.expanduser(first_word(cmd))
++    if not word:
++        return False
++    if "/" in word:
++        return os.access(word, os.X_OK)
++    return shutil.which(word) is not None
++
++
++def desktop_index():
++    """Every installed application: [{id, name, exec, icon, wm, hidden, terminal, tryexec}]. Cached; rebuilt when a
++    folder of .desktop files changes."""
++    dirs = [d for d in app_dirs() if os.path.isdir(d)]
++    stamp = [[d, os.path.getmtime(d)] for d in dirs]
++    cache = os.path.join(CACHE, "desktop-index.json")
++    try:
++        with open(cache, encoding="utf-8") as f:
++            data = json.load(f)
++        if data.get("stamp") == stamp:
++            return data["entries"]
++    except (OSError, ValueError):
++        pass
++    entries, seen = [], set()
++    for d in dirs:                                         # earlier folders win (your own ~/.local first)
++        for path in sorted(glob.glob(os.path.join(d, "*.desktop"))):
++            app_id = os.path.basename(path)[:-8]
++            if app_id in seen:
++                continue
++            kv = {}
++            try:
++                with open(path, encoding="utf-8", errors="ignore") as f:
++                    for line in f:
++                        line = line.strip()
++                        if line.startswith("[") and kv:
++                            break                           # only the [Desktop Entry] part
++                        m = re.match(r"^(Type|Name|Exec|TryExec|Icon|StartupWMClass|NoDisplay|Hidden|Terminal)=(.*)$", line)
++                        if m and m.group(1) not in kv:
++                            kv[m.group(1)] = m.group(2)
++            except OSError:
++                continue
++            if kv.get("Type", "Application") != "Application" or not kv.get("Exec"):
++                continue
++            seen.add(app_id)
++            entries.append({
++                "id": app_id, "name": kv.get("Name", app_id), "exec": kv["Exec"], "icon": kv.get("Icon", ""),
++                "wm": kv.get("StartupWMClass", ""), "tryexec": kv.get("TryExec", ""),
++                "hidden": kv.get("NoDisplay", "").lower() == "true" or kv.get("Hidden", "").lower() == "true",
++                "terminal": kv.get("Terminal", "").lower() == "true"})
++    try:
++        os.makedirs(CACHE, exist_ok=True)
++        with open(cache, "w", encoding="utf-8") as f:
++            json.dump({"stamp": stamp, "entries": entries}, f)
++    except OSError:
++        pass
++    return entries
++
++
++def match_desktop(name, index):
++    """The .desktop entry that `name` means: its file name, its window class, its Name, or its program."""
++    n = name.strip().lower()
++    if not n:
++        return None
++    tests = (lambda e: e["id"].lower() == n,
++             lambda e: e["wm"].lower() == n,
++             lambda e: e["name"].lower() == n,
++             lambda e: os.path.basename(first_word(e["exec"])).lower() == n,
++             lambda e: e["id"].lower().endswith("." + n))
++    for test in tests:
++        hits = [e for e in index if test(e)]
++        if hits:
++            return sorted(hits, key=lambda e: (e["hidden"], len(e["id"])))[0]
++    return None
++
++
++def desktop_installed(d):
++    if d["tryexec"] and not command_exists(d["tryexec"]):
++        return False
++    return command_exists(clean_exec(d["exec"]))
++
++
++def terminal_prefix():
++    for prog, prefix in TERMINALS:
++        if shutil.which(prog):
++            return prefix
++    return "xterm -e "
++
++
++# ----------------------------------------------------------------------------------------------
++# reading the lists
++# ----------------------------------------------------------------------------------------------
++def sanitize_id(text):
++    return re.sub(r"[^a-z0-9_-]+", "-", text.lower()).strip("-") or "app"
++
++
++def parse_file(path):
++    """-> (settings, entries). An entry is {kind, file, line, raw, ...}; a broken line gets an "error" instead."""
++    settings, entries = {}, []
++    try:
++        with open(path, encoding="utf-8") as f:
++            lines = f.read().splitlines()
++    except OSError:
++        return settings, entries
++    for n, raw in enumerate(lines, 1):
++        line = raw.strip()
++        if not line or line.startswith("#"):
++            continue
++        base = {"file": path, "line": n, "raw": raw}
++        if line.startswith("@"):
++            key, _, val = line[1:].partition(" ")
++            settings[key.strip()] = re.sub(r"\s+#.*$", "", val.strip())
++        elif line == "app" or line.startswith("app "):
++            entries.append({**base, **parse_app_line(line)})
++        else:
++            parts = [p.strip() for p in re.sub(r"\s+#.*$", "", line).split("|")]
++            if len(parts) < 3:
++                entries.append({**base, "kind": "pipe", "error": "not an `app` line and not `id | class | command | icon | label`"})
++                continue
++            parts += [""] * (5 - len(parts))
++            e = {**base, "kind": "pipe", "fields": parts[:5]}
++            if not re.fullmatch(r"[a-z0-9_-]+", parts[0]):
++                e["error"] = f"bad id '{parts[0]}' (use a-z 0-9 _ -)"
++            entries.append(e)
++    return settings, entries
++
++
++def parse_app_line(line):
++    try:
++        toks = shlex.split(line, comments=True)
++    except ValueError as err:
++        return {"kind": "app", "error": f"cannot read the line ({err}); check the quotes"}
++    if len(toks) < 2:
++        return {"kind": "app", "error": "`app` needs a name, for example:  app firefox"}
++    opts = {}
++    for t in toks[2:]:
++        k, sep, v = t.partition("=")
++        if not sep or k not in APP_KEYS:
++            return {"kind": "app", "error": f"unknown option '{t}' (options: id= class= command= icon= label=)"}
++        opts["command" if k == "cmd" else k] = v
++    cands = [c.strip() for c in toks[1].split(",") if c.strip()]
++    if "id" in opts and not re.fullmatch(r"[a-z0-9_-]+", opts["id"]):
++        return {"kind": "app", "error": f"bad id '{opts['id']}' (use a-z 0-9 _ -)"}
++    return {"kind": "app", "candidates": cands, "opts": opts}
++
++
++def read_files():
++    """-> (settings, entries, personal). Your own list replaces the default one as soon as it has an app in it."""
++    s_def, e_def = parse_file(CONF)
++    s_loc, e_loc = parse_file(LOCAL_CONF)
++    return {**s_def, **s_loc}, (e_loc if e_loc else e_def), bool(e_loc)
++
++
++def resolve_entry(e, index=None):
++    """An entry -> the app dict the dock uses: id, classes, command, icon, label (+ installed, desktop_id, tried)."""
++    index = desktop_index() if index is None else index
++    app = {"id": "", "classes": [], "command": "", "icon": "", "label": "", "installed": False,
++           "desktop_id": None, "found": None, "tried": [], "entry": e}
++    if e.get("error"):
++        return app
++    if e["kind"] == "pipe":
++        f = e["fields"]
++        app.update(id=f[0], classes=[c.strip() for c in f[1].split(",") if c.strip() and c.strip() != "-"],
++                   command=os.path.expanduser(f[2]), icon=f[3], label=f[4] or f[0].capitalize())
++        app["installed"] = command_exists(app["command"]) if app["command"] else True
++        return app
++
++    opts, cands = e["opts"], e["candidates"]
++    found, desk = None, None
++    app["tried"] = list(cands)
++    for cand in cands:                                     # pass 1: a .desktop file (best icon, label and class)
++        d = match_desktop(cand, index)
++        if d and desktop_installed(d):
++            found, desk = cand, d
++            break
++    if not found:
++        for cand in cands:                                 # pass 2: a plain command
++            if shutil.which(cand):
++                found = cand
++                break
++    app["found"] = found                                   # which of the names you wrote was used
++    if desk:
++        base = os.path.basename(first_word(clean_exec(desk["exec"])))
++        cmd = clean_exec(desk["exec"])
++        if desk["terminal"]:
++            cmd = terminal_prefix() + cmd
++        classes = [c for c in (desk["wm"], desk["id"], desk["id"].lower(), found, found.lower(), base, base.lower()) if c]
++        app.update(command=cmd, icon=desk["icon"], label=desk["name"], classes=list(dict.fromkeys(classes)),
++                   desktop_id=desk["id"], installed=True)
++    elif found:
++        app.update(command=found, label=found.capitalize(), classes=list(dict.fromkeys([found, found.lower()])),
++                   installed=True)
++    else:
++        app["label"] = cands[0].capitalize() if cands else ""
++    # what you wrote wins over what was found
++    if "command" in opts:
++        app["command"] = os.path.expanduser(opts["command"])
++        app["installed"] = command_exists(app["command"])
++        if not app["classes"]:
++            app["classes"] = [os.path.basename(first_word(app["command"]))]
++    if "class" in opts:
++        app["classes"] = [c.strip() for c in opts["class"].split(",") if c.strip()]
++    if "icon" in opts:
++        app["icon"] = opts["icon"]
++    if "label" in opts:
++        app["label"] = opts["label"]
++    app["id"] = opts.get("id") or sanitize_id(found or (cands[0] if cands else "app"))     # the name you wrote
++    return app
++
++
++def resolve_all(entries, hide_missing=True):
++    """-> (apps for the dock, hidden apps, problems). Duplicates of an id are dropped (the first one stays)."""
++    index = desktop_index()
++    apps, hidden, problems, seen = [], [], [], set()
++    for e in entries:
++        if e.get("error"):
++            problems.append((e["file"], e["line"], "error", e["error"]))
++            continue
++        a = resolve_entry(e, index)
++        if a["id"] in seen:
++            problems.append((e["file"], e["line"], "error", f"the id '{a['id']}' is used twice (give one id=...)"))
++            continue
++        seen.add(a["id"])
++        if a["installed"] or not hide_missing:
++            apps.append(a)
++        else:
++            hidden.append(a)
++    return apps, hidden, problems
++
++
++# ----------------------------------------------------------------------------------------------
++# editing your own list
++# ----------------------------------------------------------------------------------------------
++HEADER = """# =====================================================================
++# dock-apps.local.conf - YOUR dock apps. The installer and git never touch this file.
++#
++# While it has at least one `app` line, it REPLACES the default list of dock-apps.conf.
++# (Settings such as @size or @autohide written here override the defaults too.)
++#
++# One app per line:        app firefox
++# Change what you like:    app firefox label="Web" icon=web-browser
++# Several names, the first installed one is used:   app zen-browser,firefox,chromium id=browser
++# Delete a line (or put a # in front of it) to take the app out of the dock.
++# More examples to copy: dock-apps.local.example      After editing:  ~/scripts/panels.sh refresh
++# SUPER + ALT + A / R / F pin, unpin, or pin the focused window's app without opening this file.
++# =====================================================================
++"""
++
++
++def ensure_local():
++    """Create your own list from the default one (so pinning / unpinning has something to edit). -> True if created."""
++    if os.path.exists(LOCAL_CONF):
++        return False
++    _, entries = parse_file(CONF)
++    os.makedirs(os.path.dirname(LOCAL_CONF), exist_ok=True)
++    with open(LOCAL_CONF, "w", encoding="utf-8") as f:
++        f.write(HEADER + "\n" + "\n".join(e["raw"] for e in entries if not e.get("error")) + "\n")
++    return True
++
++
++def notify(message):
++    if shutil.which("notify-send"):
++        subprocess.run(["notify-send", "-t", "3000", "Dock", message], capture_output=True)
++    else:
++        print(message)
++
++
++def apply_changes():
++    """Make the dock show the new list: panels.sh regenerates the config and reloads what runs."""
++    if os.path.exists(PANELS):
++        subprocess.run([PANELS, "refresh"], capture_output=True)
++
++
++def pin(name, opts=None):
++    """Add `app NAME ...` to your list. -> (state, app dict). state: "pinned" | "already"."""
++    ensure_local()
++    index = desktop_index()
++    _, entries = parse_file(LOCAL_CONF)
++    desk = match_desktop(name, index)
++    key = (desk["id"] if desk else name).lower()
++    taken = set()
++    for e in entries:
++        if e.get("error"):
++            continue
++        a = resolve_entry(e, index)
++        taken.add(a["id"])
++        # "already pinned" = this line really shows that app (not merely lists its name as an alternative)
++        if a["installed"] and ((a["desktop_id"] and a["desktop_id"].lower() == key)
++                               or (a["found"] and a["found"].lower() == key)):
++            return "already", a
++    parts = ["app", shlex.quote(desk["id"] if desk else name)]
++    new_id = sanitize_id(desk["id"] if desk else name)
++    if new_id in taken:
++        n = 2
++        while f"{new_id}-{n}" in taken:
++            n += 1
++        parts.append(f"id={new_id}-{n}")
++    for k, v in (opts or {}).items():
++        parts.append(f"{k}={shlex.quote(v)}")
++    with open(LOCAL_CONF, "r", encoding="utf-8") as f:
++        text = f.read()
++    with open(LOCAL_CONF, "w", encoding="utf-8") as f:
++        f.write(text.rstrip("\n") + "\n" + " ".join(parts) + "\n")
++    _, entries = parse_file(LOCAL_CONF)
++    return "pinned", resolve_entry(entries[-1], index)
++
++
++def remove_line(line_no):
++    ensure_local()
++    with open(LOCAL_CONF, "r", encoding="utf-8") as f:
++        lines = f.read().split("\n")
++    del lines[line_no - 1]
++    with open(LOCAL_CONF, "w", encoding="utf-8") as f:
++        f.write("\n".join(lines))
++
++
++# ----------------------------------------------------------------------------------------------
++# the menus (rofi)
++# ----------------------------------------------------------------------------------------------
++def rofi_pick(labels, prompt):
++    """Show a searchable menu, -> the index chosen (or None)."""
++    theme = os.path.join(HOME, ".config/rofi/styles/theme-switcher.rasi")
++    cmd = ["rofi", "-dmenu", "-i", "-p", prompt, "-format", "i"]
++    if os.path.exists(theme):
++        cmd += ["-theme", theme]
++    cmd += ["-theme-str", "listview { lines: 12; }"]
++    try:
++        r = subprocess.run(cmd, input="\n".join(labels), capture_output=True, text=True)
++    except OSError:
++        print("dock: rofi is not installed", file=sys.stderr)
++        return None
++    out = r.stdout.strip()
++    return int(out) if out.isdigit() else None
++
++
++def installed_apps():
++    return sorted((e for e in desktop_index() if not e["hidden"] and desktop_installed(e)),
++                  key=lambda e: e["name"].lower())
++
++
++def cmd_pick():
++    ensure_local()
++    settings, entries, _ = read_files()
++    pinned = {a["desktop_id"] for a in (resolve_entry(e) for e in entries if not e.get("error")) if a["desktop_id"]}
++    apps = [a for a in installed_apps() if a["id"] not in pinned]
++    if not apps:
++        notify("Every installed app is already in the dock")
++        return 0
++    i = rofi_pick([f"{a['name']}   ·   {a['id']}" for a in apps], "Pin to dock")
++    if i is None:
++        return 0
++    state, app = pin(apps[i]["id"])
++    notify(f"{app['label']} is already in the dock" if state == "already" else f"{app['label']} pinned to the dock")
++    apply_changes()
++    return 0
++
++
++def cmd_unpin():
++    ensure_local()
++    _, entries = parse_file(LOCAL_CONF)
++    entries = [e for e in entries if not e.get("error")]
++    if not entries:
++        notify("There is nothing pinned")
++        return 0
++    index = desktop_index()
++    apps = [resolve_entry(e, index) for e in entries]
++    i = rofi_pick([f"{a['label'] or a['id']}   ·   {'not installed, hidden' if not a['installed'] else a['id']}"
++                   for a in apps], "Remove from dock")
++    if i is None:
++        return 0
++    remove_line(entries[i]["line"])
++    notify(f"{apps[i]['label'] or apps[i]['id']} removed from the dock")
++    apply_changes()
++    return 0
++
++
++def cmd_pin(names):
++    for name in names:
++        state, app = pin(name)
++        print(f"{app['label'] or name}: {'already in your list' if state == 'already' else 'pinned'}"
++              + ("" if app["installed"] else "   (NOT installed: it will stay hidden until it is)"))
++    apply_changes()
++    return 0
++
++
++def cmd_pin_active():
++    override = os.environ.get("DOCK_ACTIVE_JSON")
++    try:
++        if override:
++            with open(override, encoding="utf-8") as f:
++                win = json.load(f)
++        else:
++            win = json.loads(subprocess.run(["hyprctl", "activewindow", "-j"], capture_output=True, text=True,
++                                            timeout=2).stdout)
++    except (OSError, ValueError, subprocess.SubprocessError):
++        win = {}
++    cls = win.get("class") or ""
++    if not cls:
++        notify("No window has focus")
++        return 1
++    desk = match_desktop(cls, desktop_index())
++    opts = {}
++    name = cls
++    if desk:
++        name = desk["id"]
++        if cls.lower() not in {c.lower() for c in (desk["wm"], desk["id"]) if c}:
++            opts["class"] = cls                              # the real class of this window, so "running" is found
++    else:                                                    # no .desktop file: start it the way it was started
++        try:
++            with open(f"/proc/{win.get('pid', 0)}/cmdline", "rb") as f:
++                args = [a for a in f.read().decode(errors="ignore").split("\0") if a]
++        except OSError:
++            args = []
++        if not args:
++            notify(f"Cannot tell how {cls} is started; add it by hand (see dock-apps.local.example)")
++            return 1
++        opts = {"command": shlex.join(args), "class": cls, "label": cls}
++        name = sanitize_id(cls)
++    state, app = pin(name, opts)
++    notify(f"{app['label'] or cls} is already in the dock" if state == "already" else f"{app['label'] or cls} pinned to the dock")
++    apply_changes()
++    return 0
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/scripts/panels.sh dotfiles-baru1.2/scripts/panels.sh
 --- /tmp/orig/dotfiles-baru1.2/scripts/panels.sh	1970-01-01 00:00:00.000000000 +0000
 +++ dotfiles-baru1.2/scripts/panels.sh	2026-12-02 05:47:36.833449933 +0000
@@ -3727,6 +4491,175 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/check-contrast.py dotf
 +
 +if __name__ == "__main__":
 +    sys.exit(main())
+diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/check-dockapps.py dotfiles-baru1.2/tools/check-dockapps.py
+--- /tmp/orig/dotfiles-baru1.2/tools/check-dockapps.py	1970-01-01 00:00:00.000000000 +0000
++++ dotfiles-baru1.2/tools/check-dockapps.py	2026-12-03 10:18:26.365594434 +0000
+@@ -0,0 +1,165 @@
++#!/usr/bin/env python3
++"""check-dockapps.py - self-test of the dock's app list (scripts/dockapps.py). No rofi, Hyprland or Waybar needed.
++
++    tools/check-dockapps.py
++
++It builds a pretend computer in a temporary folder (a few .desktop files, some programs, one app that is not
++installed, one hidden, one terminal app) and checks: the short `app NAME` form, "first installed name wins",
++hiding what is not installed, your own list replacing the defaults, the error messages, pinning / unpinning
++(comments in your file stay), and pinning the focused window. Exit status 1 if anything fails.
++"""
++import json
++import os
++import shlex
++import stat
++import subprocess
++import sys
++import tempfile
++
++ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
++tmp = tempfile.mkdtemp(prefix="dockapps-test-")
++apps_dir, bin_dir, conf_dir = (os.path.join(tmp, d) for d in ("apps", "bin", "waybar"))
++for d in (apps_dir, bin_dir, conf_dir):
++    os.makedirs(d)
++
++
++def desktop(name, **kw):
++    lines = ["[Desktop Entry]", "Type=Application"] + [f"{k}={v}" for k, v in kw.items()]
++    with open(os.path.join(apps_dir, name + ".desktop"), "w") as f:
++        f.write("\n".join(lines) + "\n")
++
++
++def program(path):
++    with open(path, "w") as f:
++        f.write("#!/bin/sh\nexit 0\n")
++    os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
++
++
++desktop("org.kde.dolphin", Name="Dolphin", Exec="dolphin %u", Icon="system-file-manager")
++desktop("kitty", Name="kitty", Exec="kitty", StartupWMClass="kitty", Icon="kitty")
++desktop("zen", Name="Zen Browser", Exec=os.path.join(tmp, "zen-bin") + " %u", StartupWMClass="zen", Icon="zen")
++desktop("firefox", Name="Firefox", Exec="firefox %u", StartupWMClass="firefox", Icon="firefox")   # NOT installed
++desktop("htop", Name="htop", Exec="htop", Terminal="true")
++desktop("hidden-helper", Name="Helper", Exec="helper", NoDisplay="true")
++for prog in ("dolphin", "kitty", "htop", "helper"):
++    program(os.path.join(bin_dir, prog))
++program(os.path.join(tmp, "zen-bin"))
++
++os.environ.update(HOME=tmp, DOCK_CONF=os.path.join(conf_dir, "dock-apps.conf"), DOCK_APP_DIRS=apps_dir,
++                  DOCK_CACHE=os.path.join(tmp, "cache"), DOCK_PANELS="/nonexistent",
++                  PATH=bin_dir + os.pathsep + os.environ["PATH"])
++sys.path.insert(0, os.path.join(ROOT, "scripts"))
++import dockapps  # noqa: E402
++
++fails = []
++
++
++def check(name, cond, detail=""):
++    print(("  ok    " if cond else "  FAIL  ") + name + (f"   [{detail}]" if detail and not cond else ""))
++    if not cond:
++        fails.append(name)
++
++
++def write(path, text):
++    with open(path, "w", encoding="utf-8") as f:
++        f.write(text)
++
++
++def shown(settings_entries=None):
++    s, entries, personal = dockapps.read_files()
++    apps, hidden, problems = dockapps.resolve_all(entries, True)
++    return {a["id"]: a for a in apps}, hidden, problems, personal, s
++
++
++# ---- the default list ----------------------------------------------------------------------------------------
++write(dockapps.CONF, """@size 40
++app dolphin,nautilus id=files
++app kitty,alacritty id=terminal
++app zen-browser,zen,firefox id=browser
++app firefox id=ff
++app nothing-like-this id=ghost
++long | - | kitty | | Long form
++""")
++print("default list")
++apps, hidden, problems, personal, s = shown()
++check("short form finds label, class, command and icon in the .desktop file",
++      apps["files"]["label"] == "Dolphin" and apps["files"]["command"] == "dolphin"
++      and "org.kde.dolphin" in apps["files"]["classes"] and apps["files"]["icon"] == "system-file-manager")
++check("the first installed of several names wins (zen-browser has no file, zen does)", apps["browser"]["label"] == "Zen Browser")
++check("a .desktop file beats a plain command with the same name",
++      apps["terminal"]["desktop_id"] == "kitty" and "kitty" in apps["terminal"]["classes"])
++check("an app that is not installed is hidden, not shown", "ff" not in apps and any(a["id"] == "ff" for a in hidden))
++check("a name that exists nowhere is hidden too", any(a["id"] == "ghost" for a in hidden))
++check("the long `id | class | command | icon | label` form still works", apps["long"]["label"] == "Long form")
++check("the % placeholders of Exec= are removed", "%" not in apps["browser"]["command"])
++check("settings come from the file", s.get("size") == "40" and not personal)
++
++# ---- your own list replaces the defaults ---------------------------------------------------------------------
++print("your own list")
++write(dockapps.LOCAL_CONF, '@size 30\n# a comment\napp kitty label="My Terminal"\napp htop\napp mail command="kitty -e true" icon=glyph:X label=Mail class=Kitty\n')
++apps, hidden, problems, personal, s = shown()
++check("it replaces the default apps", personal and set(apps) == {"kitty", "htop", "mail"}, str(list(apps)))
++check("its settings override the default ones", s["size"] == "30")
++check("label= overrides what the .desktop file says", apps["kitty"]["label"] == "My Terminal")
++check("a terminal app is opened in a terminal", apps["htop"]["command"].endswith("htop") and apps["htop"]["command"].startswith("kitty"))
++check("an app with your own command is installed if that command exists", apps["mail"]["installed"] and apps["mail"]["classes"] == ["Kitty"])
++
++# ---- mistakes ------------------------------------------------------------------------------------------------
++print("mistakes")
++write(dockapps.LOCAL_CONF, 'app kitty\napp kitty\napp foo bogus=1\napp "open\nBad Id | - | kitty | | x\nnonsense line\n')
++_, _, problems, _, _ = shown()
++by_line = {p[1]: p[3] for p in problems}
++check("duplicate ids are reported with their line", 2 in by_line and "twice" in by_line[2])
++check("an unknown option is reported", 3 in by_line and "bogus" in by_line[3])
++check("a broken quote is reported", 4 in by_line and "quot" in by_line[4])
++check("a bad id is reported", 5 in by_line and "bad id" in by_line[5])
++check("a line that is nothing is reported", 6 in by_line)
++
++# ---- pinning and unpinning -----------------------------------------------------------------------------------
++print("pinning")
++os.remove(dockapps.LOCAL_CONF)
++check("pinning creates your list from the defaults first", dockapps.ensure_local() and os.path.exists(dockapps.LOCAL_CONF))
++with open(dockapps.LOCAL_CONF) as f:
++    text = f.read()
++check("... with a header and the default apps in it", "YOUR dock apps" in text and "app dolphin,nautilus id=files" in text)
++state, app = dockapps.pin("htop")
++check("pin adds an app", state == "pinned" and app["label"] == "htop")
++state, _ = dockapps.pin("htop")
++check("pinning the same app again says so", state == "already")
++state, _ = dockapps.pin("dolphin")
++check("an app already shown by a line (here `dolphin,nautilus`) counts as pinned", state == "already")
++state, _ = dockapps.pin("firefox")
++check("an app only LISTED as an alternative does not count as pinned", state == "pinned")
++with open(dockapps.LOCAL_CONF) as f:
++    htop_line = [i for i, l in enumerate(f.read().splitlines(), 1) if l.strip() == "app htop"][0]
++dockapps.remove_line(htop_line)
++with open(dockapps.LOCAL_CONF) as f:
++    after = f.read()
++check("removing a line removes exactly that app", "app htop" not in after and "app firefox" in after)
++check("... and keeps your comments and the other lines", "YOUR dock apps" in after and "app dolphin,nautilus id=files" in after)
++
++# ---- the focused window --------------------------------------------------------------------------------------
++print("pin the focused window")
++active = os.path.join(tmp, "active.json")
++write(active, json.dumps({"class": "zen", "pid": 1}))
++os.environ["DOCK_ACTIVE_JSON"] = active
++before = open(dockapps.LOCAL_CONF).read()
++code = dockapps.cmd_pin_active()
++check("a window whose app is already shown is not pinned twice", code == 0 and open(dockapps.LOCAL_CONF).read() == before)
++write(active, json.dumps({"class": "dolphin-extra", "pid": 1}))
++desktop("dolphin-extra", Name="Extra", Exec="dolphin --extra", StartupWMClass="dolphin-extra")
++os.remove(os.path.join(tmp, "cache", "desktop-index.json"))
++code = dockapps.cmd_pin_active()
++check("a window whose app has a .desktop file is pinned by that file", code == 0 and "app dolphin-extra" in open(dockapps.LOCAL_CONF).read())
++sleeper = subprocess.Popen(["sleep", "30"])
++write(active, json.dumps({"class": "Weird.App", "pid": sleeper.pid}))
++code = dockapps.cmd_pin_active()
++sleeper.kill()
++last = open(dockapps.LOCAL_CONF).read().strip().splitlines()[-1]
++check("a window without one is pinned with the command it was started with",
++      code == 0 and "command=" in last and "class=Weird.App" in last and shlex.split(last)[0] == "app", last)
++write(active, json.dumps({"class": "", "pid": 0}))
++check("no focused window: nothing is changed, exit status 1", dockapps.cmd_pin_active() == 1)
++
++print("\nALL OK" if not fails else f"\n{len(fails)} check(s) FAILED: {fails}")
++sys.exit(1 if fails else 0)
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/check-theme-refs.py dotfiles-baru1.2/tools/check-theme-refs.py
 --- /tmp/orig/dotfiles-baru1.2/tools/check-theme-refs.py	1970-01-01 00:00:00.000000000 +0000
 +++ dotfiles-baru1.2/tools/check-theme-refs.py	2026-12-02 05:48:13.815819816 +0000
@@ -3880,13 +4813,13 @@ diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/check-theme-refs.py do
 +    sys.exit(main())
 diff -ruN -x __pycache__ /tmp/orig/dotfiles-baru1.2/tools/sync-from-home.sh dotfiles-baru1.2/tools/sync-from-home.sh
 --- /tmp/orig/dotfiles-baru1.2/tools/sync-from-home.sh	2026-11-27 21:17:30.000000000 +0000
-+++ dotfiles-baru1.2/tools/sync-from-home.sh	2026-12-01 23:04:40.102608186 +0000
++++ dotfiles-baru1.2/tools/sync-from-home.sh	2026-12-03 05:02:11.927856889 +0000
 @@ -11,7 +11,7 @@
  # files that exist only on your machine
  skip() {
      case "$1" in
 -        */waybar/style.css|*/swaync/style.css|*/rofi/shared/shape.rasi|*/hypr/theme.lua|*/hypr/hyprlock-shape.conf|*/hypr/local.lua) return 0 ;;
-+        */waybar/style.css|*/swaync/style.css|*/rofi/shared/shape.rasi|*/hypr/theme.lua|*/hypr/hyprlock-shape.conf|*/hypr/local.lua|*/hypr/blur.lua|*/waybar/dock-style.css|*/waybar/dock.jsonc|*/waybar/unified.jsonc|*/waybar/unified-style.css) return 0 ;;
++        */waybar/style.css|*/swaync/style.css|*/rofi/shared/shape.rasi|*/hypr/theme.lua|*/hypr/hyprlock-shape.conf|*/hypr/local.lua|*/hypr/blur.lua|*/waybar/dock-style.css|*/waybar/dock.jsonc|*/waybar/unified.jsonc|*/waybar/unified-style.css|*/waybar/dock-apps.local.conf) return 0 ;;
          *.bak|*__pycache__*|*.pyc|*~) return 0 ;;
      esac
      return 1
